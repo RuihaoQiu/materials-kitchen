@@ -1,0 +1,15 @@
+[project]
+name = "materials-kitchen"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ase>=3.26,<4",
+    "pymatgen>=2025,<2027",
+    "spglib>=2.6,<3",
+    "matplotlib>=3.9,<4",
+    "pandas>=2.2,<4",
+    "pyarrow>=19,<25",
+    "scikit-learn>=1.6,<2",
+    "h5py>=3.12,<4",
+    "requests>=2.32,<3",
+]
