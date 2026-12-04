@@ -10,7 +10,7 @@ from unittest.mock import patch
 import requests
 from test_source_transport import response
 
-import models
+from materials_kitchen import models
 
 
 class MetadataTransportTests(unittest.TestCase):

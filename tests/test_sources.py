@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-import suppliers
+from materials_kitchen import sources
 
 
 class CredentialTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class CredentialTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         for context in (
-            patch.object(suppliers, "ROOT", self.root),
+            patch.object(sources, "PROJECT_ROOT", self.root),
             patch.dict(os.environ, {}, clear=True),
         ):
             context.start()
@@ -28,25 +28,25 @@ class CredentialTests(unittest.TestCase):
     def test_environment_precedes_local_file(self):
         (self.root / ".env").write_text("MP_API_KEY=file-fixture\n")
         os.environ["MP_API_KEY"] = "environment-fixture"
-        self.assertEqual(suppliers.mp_api_key(), "environment-fixture")
+        self.assertEqual(sources.mp_api_key(), "environment-fixture")
 
     def test_local_quotes_comments_and_no_environment_mutation(self):
         for value in ('"fixture-key" # comment', "'fixture-key'", "fixture-key # comment"):
             (self.root / ".env").write_text("MP_API_KEY=" + value + "\n")
-            self.assertEqual(suppliers.mp_api_key(), "fixture-key")
+            self.assertEqual(sources.mp_api_key(), "fixture-key")
         self.assertNotIn("MP_API_KEY", os.environ)
 
     def test_empty_key_never_opens_session(self):
         (self.root / ".env").write_text("MP_API_KEY=\n")
         with patch.object(requests, "Session") as session:
-            with self.assertRaises(suppliers.Pending):
-                suppliers.remote("mp")
+            with self.assertRaises(sources.Pending):
+                sources.remote("mp")
             session.assert_not_called()
 
     def test_malformed_value_is_not_in_error(self):
         (self.root / ".env").write_text('MP_API_KEY="sensitive-fixture\n')
         with self.assertRaises(ValueError) as error:
-            suppliers.mp_api_key()
+            sources.mp_api_key()
         self.assertNotIn("sensitive-fixture", str(error.exception))
 
 
@@ -64,7 +64,7 @@ class QueryTests(unittest.TestCase):
             return response
 
         with (
-            patch.object(suppliers, "mp_api_key", return_value="dummy-key"),
+            patch.object(sources, "mp_api_key", return_value="dummy-key"),
             patch.object(requests.adapters.HTTPAdapter, "send", fake_send),
         ):
             for params in (
@@ -74,7 +74,7 @@ class QueryTests(unittest.TestCase):
                 {"material_ids": "fixture"},
                 None,
             ):
-                suppliers.remote("mp", params=params)
+                sources.remote("mp", params=params)
         for query in observed[:3]:
             self.assertNotIn("material_ids", query)
         self.assertEqual(observed[3]["material_ids"], ["fixture"])
@@ -82,7 +82,7 @@ class QueryTests(unittest.TestCase):
 
     def test_metadata_schema_allows_returned_id_formats(self):
         for ident in ("mp-149", "mp-aaaaaaft"):
-            suppliers.validate(
+            sources.validate(
                 "mp",
                 json.dumps({"data": [{"material_id": ident, "formula_pretty": "Si"}]}).encode(),
                 "application/json",
@@ -94,7 +94,7 @@ class QueryTests(unittest.TestCase):
             {"material_id": "mp-149"},
         ):
             with self.assertRaises(ValueError):
-                suppliers.validate("mp", json.dumps({"data": data}).encode(), "application/json")
+                sources.validate("mp", json.dumps({"data": data}).encode(), "application/json")
 
 
 class FolderTests(unittest.TestCase):
@@ -105,9 +105,9 @@ class FolderTests(unittest.TestCase):
             (root / "allowed" / "sample.txt").write_bytes(b"fixture")
             (root / "outside.txt").write_bytes(b"outside")
             with patch.dict(os.environ, {"MATERIALS_UPLOAD_DIR": str(root / "allowed")}):
-                self.assertEqual(suppliers.local_file("uploads", "sample.txt"), b"fixture")
+                self.assertEqual(sources.local_file("uploads", "sample.txt"), b"fixture")
                 with self.assertRaises(ValueError):
-                    suppliers.local_file("uploads", "../outside.txt")
+                    sources.local_file("uploads", "../outside.txt")
 
 
 if __name__ == "__main__":

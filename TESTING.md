@@ -7,15 +7,15 @@ The suite runs on macOS, Linux and Windows with Python 3.12 and 3.13 in CI (`.gi
 From the repository root:
 
 ```sh
-uv sync --locked
+uv sync --locked --all-extras
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 ```
 
-pytest-socket (`--disable-socket` in `pyproject.toml`) blocks socket use in the test process. HTTP responses, SSH/Slurm calls, and installers are mocked. Real CLI subprocess checks use only local catalog/metadata and fixture file commands, with temporary storage. No live credentials, model downloads, scientific engines, inference, or training are used. The suite returns a nonzero exit status on a failure.
+pytest-socket (`--disable-socket` in `pyproject.toml`) blocks socket use in the test process. HTTP responses and SSH/Slurm calls are mocked. Real CLI subprocess checks use only local catalog/metadata and fixture file commands, with temporary storage. No live credentials, model downloads, scientific engines, inference, or training are used. The suite returns a nonzero exit status on a failure.
 
-The test and lint tools live in the `dev` dependency group of the committed lock. The API-only environment is insufficient for file/analysis integration checks.
+The test and lint tools live in the `dev` dependency group of the committed lock. The `full` extra is required for file/analysis integration checks.
 
 ## Current coverage
 
@@ -28,13 +28,12 @@ The test and lint tools live in the `dev` dependency group of the committed lock
 | Output inspection | Positive/negative completion markers, prefix truncation, NEP text headers, explicit limits on convergence claims |
 | Compute adapters | Visibility-only inventory, SSH batch/host verification, command validation, read-only Slurm queries, bounded command output and failures, mock resource reservations/refunds |
 | CLI | Real subprocess file preparation/inspection, catalog/task creation, option propagation, invalid modes/parameters, pending/error statuses, offline vs explicitly requested mocked online checks |
-| Setup | API dependency/hash/source restrictions, locked shared sync, version/import/check failures, readiness and package records, optional checks |
 | Source reports | Import without side effects, all catalog entries represented, missing/corrupt previous evidence, independent-source failure recovery, pinned library checks, missing parser disclosure |
 | Network guard | Outbound connections are blocked in the test process |
 
 The CP2K scaffold writes plain XYZ coordinates; its cell and periodicity remain in provenance until the input is completed. LAMMPS data needs the documented element/type mapping on readback. These tests preserve the scaffold boundaries rather than treating drafts as complete engine input sets.
 
-The suite exercises every top-level function in the main CLI, source, model, equipment, shared-setup, and source-report modules. This is functional baseline coverage, not a claim of exhaustive branch coverage. Live service responses, licensed libraries, actual scheduler access, platform-specific installations, and scientific convergence require separate checks when available and requested.
+The suite exercises every top-level function in the CLI, sources, models, engines, compute, and source-report modules. This is functional baseline coverage, not a claim of exhaustive branch coverage. Live service responses, licensed libraries, actual scheduler access, platform-specific installations, and scientific convergence require separate checks when available and requested.
 
 ## Maintain the baseline
 

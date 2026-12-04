@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import models
+from materials_kitchen import models
 
 RELEASE = {
     "tag_name": "fixture-v1",

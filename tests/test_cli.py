@@ -12,19 +12,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import kitchen
-import suppliers
-
-ROOT = Path(__file__).resolve().parents[1]
+from materials_kitchen import cli, compute, engines, sources
+from materials_kitchen.paths import FIXTURES_DIR
 
 
 class StorageTests(unittest.TestCase):
     def test_layout_and_retrieval_provenance_preserve_identical_samples(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = kitchen.storage(Path(temporary))
-            self.assertTrue(all((root / name).is_dir() for name in kitchen.LAYOUT))
+            root = cli.storage(Path(temporary))
+            self.assertTrue(all((root / name).is_dir() for name in cli.LAYOUT))
             bundles = [
-                kitchen.save_sample(root, "fixture", "record", b"sample", "fixture.test")
+                cli.save_sample(root, "fixture", "record", b"sample", "fixture.test")
                 for _ in range(2)
             ]
             self.assertNotEqual(*bundles)
@@ -38,11 +36,11 @@ class StorageTests(unittest.TestCase):
 
     def test_task_validation_and_existing_task_protection(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = kitchen.storage(Path(temporary))
+            root = cli.storage(Path(temporary))
             for name in ("../escape", "", "a/b", "a b", "x" * 81):
                 with self.subTest(name=name), self.assertRaises(ValueError):
-                    kitchen.init_task(root, name)
-            task = kitchen.init_task(root, "fixture-task")
+                    cli.init_task(root, name)
+            task = cli.init_task(root, "fixture-task")
             record = json.loads((task / "task.json").read_text())
             self.assertEqual(record["jobs"], [])
             self.assertIsNone(record["budget"]["cpu_hours"])
@@ -61,7 +59,7 @@ class StorageTests(unittest.TestCase):
             )
             (task / "plan.md").write_text("preserve")
             with self.assertRaises(FileExistsError):
-                kitchen.init_task(root, "fixture-task")
+                cli.init_task(root, "fixture-task")
             self.assertEqual((task / "plan.md").read_text(), "preserve")
 
     def test_stock_checks_hashes_reuses_cache_and_detects_corruption(self):
@@ -71,20 +69,20 @@ class StorageTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             patch.dict(os.environ, {"MATERIALS_STORAGE_ROOT": temporary}),
             patch.object(
-                kitchen, "PUBLIC_SAMPLES", {"sample": ("nep", "repo/revision/sample", digest)}
+                cli, "PUBLIC_SAMPLES", {"sample": ("nep", "repo/revision/sample", digest)}
             ),
             patch.object(
-                suppliers,
+                sources,
                 "remote",
                 return_value=(payload, "text/plain", "raw.githubusercontent.com"),
             ) as remote,
         ):
-            first = kitchen.stock()
-            self.assertEqual(kitchen.stock(), first)
+            first = cli.fetch_pinned()
+            self.assertEqual(cli.fetch_pinned(), first)
             remote.assert_called_once()
             Path(first["sample"]).write_bytes(b"corrupt")
             with self.assertRaisesRegex(ValueError, "checksum"):
-                kitchen.stock()
+                cli.fetch_pinned()
             self.assertEqual(Path(first["sample"]).read_bytes(), b"corrupt")
 
     def test_bad_download_is_not_stored_as_a_pinned_sample(self):
@@ -92,66 +90,64 @@ class StorageTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             patch.dict(os.environ, {"MATERIALS_STORAGE_ROOT": temporary}),
             patch.object(
-                kitchen, "PUBLIC_SAMPLES", {"sample": ("nep", "repo/revision/sample", "0" * 64)}
+                cli, "PUBLIC_SAMPLES", {"sample": ("nep", "repo/revision/sample", "0" * 64)}
             ),
-            patch.object(suppliers, "remote", return_value=(b"bad", "text/plain", "fixture")),
+            patch.object(sources, "remote", return_value=(b"bad", "text/plain", "fixture")),
         ):
             with self.assertRaises(ValueError):
-                kitchen.stock()
+                cli.fetch_pinned()
             self.assertFalse(list((Path(temporary) / "raw").rglob("sample")))
 
 
 class ProbeTests(unittest.TestCase):
     def test_pending_failed_and_successful_source_statuses(self):
-        with patch.object(suppliers, "remote", side_effect=suppliers.Pending("configure fixture")):
-            self.assertEqual(kitchen.probe("mp")["status"], "pending")
-        with patch.object(suppliers, "remote", side_effect=ValueError("fixture failed")):
-            self.assertEqual(kitchen.probe("mp")["status"], "failed")
+        with patch.object(sources, "remote", side_effect=sources.Pending("configure fixture")):
+            self.assertEqual(cli.probe("mp")["status"], "pending")
+        with patch.object(sources, "remote", side_effect=ValueError("fixture failed")):
+            self.assertEqual(cli.probe("mp")["status"], "failed")
         payload = b'{"data":[{"material_id":"fixture","formula_pretty":"Si"}]}'
-        with patch.object(
-            suppliers, "remote", return_value=(payload, "application/json", "fixture")
-        ):
-            self.assertEqual(kitchen.probe("mp")["status"], "verified sample")
+        with patch.object(sources, "remote", return_value=(payload, "application/json", "fixture")):
+            self.assertEqual(cli.probe("mp")["status"], "verified sample")
 
     def test_cp2k_partial_status_when_second_library_is_unavailable(self):
         with patch.object(
-            suppliers,
+            sources,
             "remote",
             side_effect=[(b"DZVP", "text/plain", "fixture"), ValueError("missing potential")],
         ):
-            self.assertEqual(kitchen.probe("cp2k-data")["status"], "partial")
+            self.assertEqual(cli.probe("cp2k-data")["status"], "partial")
 
     def test_potcar_directory_presence_without_reading_licensed_contents(self):
         with (
             tempfile.TemporaryDirectory() as temporary,
             patch.dict(os.environ, {"VASP_PP_PATH": temporary}),
         ):
-            self.assertEqual(kitchen.probe("vasp-potcar")["status"], "pending")
+            self.assertEqual(cli.probe("vasp-potcar")["status"], "pending")
             (Path(temporary) / "POTCAR").write_text("fixture placeholder")
             with patch.object(
                 Path, "read_bytes", side_effect=AssertionError("read licensed content")
             ):
-                self.assertEqual(kitchen.probe("vasp-potcar")["status"], "verified directory")
+                self.assertEqual(cli.probe("vasp-potcar")["status"], "verified directory")
 
 
 class CliTests(unittest.TestCase):
     def invoke(self, *arguments):
         output = io.StringIO()
         with (
-            patch.object(sys, "argv", ["kitchen.py", *arguments]),
+            patch.object(sys, "argv", ["mk", *arguments]),
             contextlib.redirect_stdout(output),
         ):
-            code = kitchen.main()
+            code = cli.main()
         return code, json.loads(output.getvalue())
 
     def test_catalog_exposes_current_interfaces_without_live_calls(self):
         with (
-            patch.object(suppliers, "remote", side_effect=AssertionError("network")),
-            patch.object(kitchen.equipment, "read_command", side_effect=AssertionError("process")),
+            patch.object(sources, "remote", side_effect=AssertionError("network")),
+            patch.object(compute, "read_command", side_effect=AssertionError("process")),
         ):
             code, result = self.invoke("catalog")
             self.assertEqual(code, 0)
-            self.assertEqual(set(result["sources"]), set(suppliers.CATALOG))
+            self.assertEqual(set(result["sources"]), set(sources.CATALOG))
             self.assertIn("vasp", result["backends"])
             self.assertIn("mace", result["model_repositories"])
 
@@ -159,7 +155,7 @@ class CliTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as temporary,
             patch.dict(os.environ, {"MATERIALS_STORAGE_ROOT": temporary}),
-            patch.object(suppliers, "remote", return_value=(b"fixture", "text/plain", "fixture")),
+            patch.object(sources, "remote", return_value=(b"fixture", "text/plain", "fixture")),
         ):
             code, result = self.invoke(
                 "source",
@@ -181,8 +177,8 @@ class CliTests(unittest.TestCase):
             ("uploads", "--save"),
         ]
         with (
-            patch.object(suppliers, "remote") as remote,
-            patch.object(suppliers, "local_file") as local,
+            patch.object(sources, "remote") as remote,
+            patch.object(sources, "local_file") as local,
         ):
             for arguments in cases:
                 with (
@@ -196,7 +192,7 @@ class CliTests(unittest.TestCase):
             local.assert_not_called()
 
     def test_pending_probe_has_nonzero_exit_and_structured_result(self):
-        with patch.object(kitchen, "probe", return_value={"status": "pending"}):
+        with patch.object(cli, "probe", return_value={"status": "pending"}):
             code, result = self.invoke("source", "mp")
             self.assertEqual(code, 1)
             self.assertEqual(result["status"], "pending")
@@ -212,16 +208,16 @@ class CliTests(unittest.TestCase):
                 [
                     "prepare",
                     "vasp",
-                    str(ROOT / "fixtures/structure.extxyz"),
+                    str(FIXTURES_DIR / "structure.extxyz"),
                     str(Path(temporary) / "vasp"),
                 ],
-                ["inspect-output", "vasp", str(ROOT / "fixtures/vasp.out")],
-                ["inspect-nep", str(ROOT / "fixtures/nep.header")],
+                ["inspect-output", "vasp", str(FIXTURES_DIR / "vasp.out")],
+                ["inspect-nep", str(FIXTURES_DIR / "nep.header")],
             ]
             for arguments in commands:
                 with self.subTest(arguments=arguments):
                     result = subprocess.run(
-                        [sys.executable, "-B", str(ROOT / "kitchen.py"), *arguments],
+                        [sys.executable, "-B", "-m", "materials_kitchen", *arguments],
                         cwd=temporary,
                         env=environment,
                         capture_output=True,
@@ -243,9 +239,9 @@ class CliTests(unittest.TestCase):
                     "XDG_CACHE_HOME": str(Path(temporary) / "cache"),
                 },
             ),
-            patch.object(suppliers, "remote", side_effect=AssertionError("unexpected network")),
+            patch.object(sources, "remote", side_effect=AssertionError("unexpected network")),
         ):
-            result = kitchen.local_checks()
+            result = cli.local_checks()
             self.assertEqual(result["status"], "passed")
             self.assertEqual(len(result["versions"]), 9)
 
@@ -256,12 +252,10 @@ class CliDispatchTests(unittest.TestCase):
     # Keep these focused on user-visible status and option propagation.
     def test_check_keeps_pending_remote_separate_from_local_success(self):
         with (
-            patch.object(kitchen, "local_checks", return_value={"status": "passed"}),
-            patch.object(kitchen.equipment, "inventory", return_value={}),
-            patch.object(kitchen.equipment, "scheduler_check", return_value={"status": "pending"}),
-            patch.object(
-                kitchen, "probe", side_effect=AssertionError("offline check probed sources")
-            ),
+            patch.object(cli, "local_checks", return_value={"status": "passed"}),
+            patch.object(engines, "inventory", return_value={}),
+            patch.object(compute, "scheduler_check", return_value={"status": "pending"}),
+            patch.object(cli, "probe", side_effect=AssertionError("offline check probed sources")),
         ):
             code, result = self.invoke("check")
             self.assertEqual(code, 0)
@@ -271,21 +265,21 @@ class CliDispatchTests(unittest.TestCase):
 
     def test_online_check_retains_per_source_failure_statuses(self):
         with (
-            patch.object(kitchen, "local_checks", return_value={"status": "passed"}),
-            patch.object(kitchen.equipment, "inventory", return_value={}),
-            patch.object(kitchen.equipment, "scheduler_check", return_value={"status": "pending"}),
+            patch.object(cli, "local_checks", return_value={"status": "passed"}),
+            patch.object(engines, "inventory", return_value={}),
+            patch.object(compute, "scheduler_check", return_value={"status": "pending"}),
             patch.object(
-                kitchen,
+                cli,
                 "probe",
                 side_effect=lambda name: {"status": "failed" if name == "cod" else "pending"},
             ),
         ):
             _, result = self.invoke("check", "--online")
-            self.assertEqual(set(result["sources"]), set(suppliers.CATALOG))
+            self.assertEqual(set(result["sources"]), set(sources.CATALOG))
             self.assertEqual(result["sources"]["cod"]["status"], "failed")
 
     def test_model_selection_flags_reach_the_metadata_planner(self):
-        import models
+        from materials_kitchen import models
 
         with patch.object(
             models, "plan", return_value={"weights_downloaded": False, "inference_performed": False}
@@ -301,7 +295,7 @@ class CliDispatchTests(unittest.TestCase):
 
     def test_bad_query_parameter_fails_without_a_request(self):
         with (
-            patch.object(suppliers, "remote") as remote,
+            patch.object(sources, "remote") as remote,
             contextlib.redirect_stderr(io.StringIO()),
             self.assertRaises(SystemExit) as stopped,
         ):

@@ -2,7 +2,14 @@
 name = "materials-kitchen"
 version = "0.1.0"
 requires-python = ">=3.12"
+description = "Bounded access to materials data sources, model repositories and preparation tools."
 dependencies = [
+    "requests>=2.32,<3",
+]
+
+[project.optional-dependencies]
+# Structure preparation and analysis; the API-only install omits these.
+full = [
     "ase>=3.26,<4",
     "pymatgen>=2025,<2027",
     "spglib>=2.6,<3",
@@ -11,8 +18,14 @@ dependencies = [
     "pyarrow>=19,<25",
     "scikit-learn>=1.6,<2",
     "h5py>=3.12,<4",
-    "requests>=2.32,<3",
 ]
+
+[project.scripts]
+mk = "materials_kitchen.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
@@ -33,5 +46,4 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
 addopts = ["--disable-socket", "-p", "no:cacheprovider"]
