@@ -120,6 +120,22 @@ The checker saves raw samples and a machine-readable report at `.kitchen/provena
 
 Read the per-source statuses. Completion of the checker process does not mean every source passed. COD parsing requires ASE from the full environment. Individual API errors and access dependencies remain visible in the report.
 
+## Browse pretrained models
+
+Connect to official **MACE, CHGNet, SevenNet and GPUMD/NEP** repositories, browse releases or checkpoint directories, and choose the exact file before any download.
+
+```powershell
+& $mkPython -B kitchen.py models repos
+& $mkPython -B kitchen.py models browse mace --limit 3
+& $mkPython -B kitchen.py models browse chgnet --path 0.3.0
+& $mkPython -B kitchen.py models browse sevennet --limit 3
+& $mkPython -B kitchen.py models browse nep --limit 10
+```
+
+These operations retrieve metadata only. Exact selections can be recorded with `models plan`; plans do not download weights, deserialize models, install runtimes or run inference. Review checkpoint-specific licenses, supported species, training domain, task, output units and runtime requirements before use. Repository licenses and file sizes may not describe checkpoint licenses or Git LFS artifact sizes.
+
+See [model repository browsing and selection](docs/MODEL-REPOSITORIES.md) for pagination, pinned revisions, selection manifests and the later download/execution boundary.
+
 ## Full preparation and analysis environment
 
 Use **Python 3.12** and **uv**, from the repository root. `uv.lock` defines the full dependency set.
@@ -180,6 +196,9 @@ Use the API-only Python for source access, catalog discovery, and basic inventor
 | Command | Purpose |
 | --- | --- |
 | `kitchen.py catalog` | List source and backend capabilities and settings |
+| `kitchen.py models repos` | List model repositories and official documentation |
+| `kitchen.py models browse REPO` | Browse model release/directory metadata with pagination |
+| `kitchen.py models plan REPO ... [--save]` | Record an exact artifact selection without downloading or running it |
 | `kitchen.py source ID` | Probe a source or inspect a configured folder |
 | `kitchen.py init` | Create the artifact storage layout |
 | `kitchen.py task TASK_ID` | Create a task record with plan, decisions, inputs, outputs and report |

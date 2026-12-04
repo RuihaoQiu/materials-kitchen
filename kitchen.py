@@ -189,6 +189,22 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("init", "catalog", "inventory", "remote-inventory", "stock"):
         commands.add_parser(name)
+    model_repos = commands.add_parser("models", help="Browse repository metadata; never download weights or run inference")
+    model_commands = model_repos.add_subparsers(dest="model_command", required=True)
+    model_commands.add_parser("repos")
+    browse_models = model_commands.add_parser("browse")
+    browse_models.add_argument("repository", choices=("mace", "chgnet", "sevennet", "nep"))
+    browse_models.add_argument("--page", type=int, default=1)
+    browse_models.add_argument("--limit", type=int, default=5)
+    browse_models.add_argument("--path", default="")
+    browse_models.add_argument("--ref", default="HEAD")
+    plan_model = model_commands.add_parser("plan")
+    plan_model.add_argument("repository", choices=("mace", "chgnet", "sevennet", "nep"))
+    plan_model.add_argument("--tag")
+    plan_model.add_argument("--asset")
+    plan_model.add_argument("--path")
+    plan_model.add_argument("--ref", default="HEAD")
+    plan_model.add_argument("--save", action="store_true")
     task = commands.add_parser("task")
     task.add_argument("id")
     check = commands.add_parser("check")
@@ -212,14 +228,24 @@ def main():
     scheduler.add_argument("--job-id")
     args = parser.parse_args()
     try:
-        if args.command == "init":
+        if args.command == "models":
+            import models
+            if args.model_command == "repos":
+                result = {"repositories":models.REPOSITORIES,"weights_downloaded":False,"inference_performed":False}
+            elif args.model_command == "browse":
+                result = models.browse(args.repository,page=args.page,limit=args.limit,path=args.path,ref=args.ref)
+            else:
+                result = models.plan(args.repository,tag=args.tag,asset=args.asset,path=args.path,ref=args.ref,save=args.save)
+        elif args.command == "init":
             result = {"storage": str(storage())}
         elif args.command == "stock":
             result = stock()
         elif args.command == "task":
             result = {"task": str(init_task(storage(), args.id))}
         elif args.command == "catalog":
-            result = {"sources": suppliers.CATALOG, "backends": equipment.BACKENDS}
+            from models import REPOSITORIES
+            result = {"sources": suppliers.CATALOG, "backends": equipment.BACKENDS,
+                      "model_repositories": REPOSITORIES}
         elif args.command == "inventory":
             result = equipment.inventory()
         elif args.command == "remote-inventory":
