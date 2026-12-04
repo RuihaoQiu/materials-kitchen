@@ -194,6 +194,13 @@ Use the API-only Python for source access, catalog discovery, and basic inventor
 
 Input scaffolds require scientific settings and compatible libraries before use. Marker inspection alone does not establish successful convergence or valid results.
 
+## Codex skills
+
+Open the Materials Kitchen repository as a Codex project to use these skills. Both work with local files and require no MCP server or simulation engine.
+
+- [`$general-property-units`](.agents/skills/general-property-units/SKILL.md) checks and converts energy, force, stress, and pressure units.
+- [`$general-peer-review`](.agents/skills/general-peer-review/SKILL.md) reviews a local research plan, simulation protocol, or results report.
+
 ## Storage and provenance
 
 The default artifact root, `.kitchen/`, is ignored by Git. Original response bundles contain `artifact` and `provenance.json` with the source, identifier, retrieval time, byte count, and SHA-256 checksum.
