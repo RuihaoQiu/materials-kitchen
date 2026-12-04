@@ -1,13 +1,14 @@
 """Exercise the whole source-report workflow using tiny synthetic responses."""
+
 import contextlib
 import hashlib
 import importlib.util
 import io
 import json
-from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import check_sources
@@ -20,16 +21,33 @@ CIF = b"data_fixture\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cel
 
 class SourceReportTests(unittest.TestCase):
     def test_import_does_not_start_checks_or_write_reports(self):
-        with patch.object(suppliers, "remote", side_effect=AssertionError("import made a request")), patch.object(kitchen, "probe", side_effect=AssertionError("import checked access")), patch.object(Path, "write_text", side_effect=AssertionError("import wrote a report")):
+        with (
+            patch.object(suppliers, "remote", side_effect=AssertionError("import made a request")),
+            patch.object(kitchen, "probe", side_effect=AssertionError("import checked access")),
+            patch.object(Path, "write_text", side_effect=AssertionError("import wrote a report")),
+        ):
             namespace = runpy.run_path(str(ROOT / "check_sources.py"), run_name="fixture_import")
             self.assertTrue(callable(namespace["main"]))
 
-    def run_report(self, *, fail_source=None, parser_available=True, previous=False, malformed_previous=False):
+    def run_report(
+        self, *, fail_source=None, parser_available=True, previous=False, malformed_previous=False
+    ):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             storage = kitchen.storage(root / "data")
-            samples = {"NEP-README.md": b"NEP fixture", "BASIS_MOLOPT": b"DZVP fixture", "GTH_POTENTIALS": b"GTH-PBE fixture"}
-            pins = {name: ("nep" if name == "NEP-README.md" else "cp2k-data", "repo/revision/" + name, hashlib.sha256(payload).hexdigest()) for name, payload in samples.items()}
+            samples = {
+                "NEP-README.md": b"NEP fixture",
+                "BASIS_MOLOPT": b"DZVP fixture",
+                "GTH_POTENTIALS": b"GTH-PBE fixture",
+            }
+            pins = {
+                name: (
+                    "nep" if name == "NEP-README.md" else "cp2k-data",
+                    "repo/revision/" + name,
+                    hashlib.sha256(payload).hexdigest(),
+                )
+                for name, payload in samples.items()
+            }
             seen = []
 
             def remote(source, *, url=None):
@@ -37,10 +55,13 @@ class SourceReportTests(unittest.TestCase):
                 if source == fail_source:
                     raise ValueError("fixture source unavailable")
                 payload = {
-                    "cod": CIF, "materials-cloud": b'{"hits":{"hits":[{"id":"fixture"}]}}',
+                    "cod": CIF,
+                    "materials-cloud": b'{"hits":{"hits":[{"id":"fixture"}]}}',
                     "mptrj": b'{"id":23713842,"files":[{"name":"dataset","size":123}]}',
-                    "published": b'{"data":{"id":"fixture"}}', "kim": b'[{"kimcode":"fixture"}]',
-                    "nist": b"interatomic potential", "aflow": b"prototype encyclopedia",
+                    "published": b'{"data":{"id":"fixture"}}',
+                    "kim": b'[{"kimcode":"fixture"}]',
+                    "nist": b"interatomic potential",
+                    "aflow": b"prototype encyclopedia",
                 }.get(source)
                 if source in ("nep", "cp2k-data"):
                     name = url.rsplit("/", 1)[-1]
@@ -50,9 +71,33 @@ class SourceReportTests(unittest.TestCase):
             if previous:
                 path = root / ".kitchen/provenance/mp-access-check.json"
                 path.parent.mkdir(parents=True)
-                path.write_text("not JSON" if malformed_previous else json.dumps({"checked_at": "fixture-time", "scope_limits": ["metadata only"]}))
+                path.write_text(
+                    "not JSON"
+                    if malformed_previous
+                    else json.dumps(
+                        {"checked_at": "fixture-time", "scope_limits": ["metadata only"]}
+                    )
+                )
             find_spec = importlib.util.find_spec
-            with patch.object(check_sources, "ROOT", root), patch.object(kitchen, "storage", return_value=storage), patch.object(kitchen, "PUBLIC_SAMPLES", pins), patch.object(suppliers, "remote", side_effect=remote), patch.object(kitchen, "probe", return_value={"status": "pending", "evidence": "fixture access missing"}), patch.object(importlib.util, "find_spec", side_effect=lambda name: None if name == "ase" and not parser_available else find_spec(name)), contextlib.redirect_stdout(io.StringIO()):
+            with (
+                patch.object(check_sources, "ROOT", root),
+                patch.object(kitchen, "storage", return_value=storage),
+                patch.object(kitchen, "PUBLIC_SAMPLES", pins),
+                patch.object(suppliers, "remote", side_effect=remote),
+                patch.object(
+                    kitchen,
+                    "probe",
+                    return_value={"status": "pending", "evidence": "fixture access missing"},
+                ),
+                patch.object(
+                    importlib.util,
+                    "find_spec",
+                    side_effect=lambda name: (
+                        None if name == "ase" and not parser_available else find_spec(name)
+                    ),
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 self.assertEqual(check_sources.main(), 0)
             report = json.loads((root / ".kitchen/provenance/source-connections.json").read_text())
             self.assertNotIn("mp", seen)
@@ -61,7 +106,10 @@ class SourceReportTests(unittest.TestCase):
             for result in report["sources"].values():
                 if "bundle" in result:
                     bundle = Path(result["bundle"])
-                    self.assertEqual(hashlib.sha256((bundle / "artifact").read_bytes()).hexdigest(), result["sha256"])
+                    self.assertEqual(
+                        hashlib.sha256((bundle / "artifact").read_bytes()).hexdigest(),
+                        result["sha256"],
+                    )
             return report
 
     def test_fresh_clone_reports_every_source_without_claiming_missing_checks(self):

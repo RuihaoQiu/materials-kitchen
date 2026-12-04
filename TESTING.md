@@ -1,30 +1,21 @@
 # Regression tests
 
-The current kitchen baseline is **82 passing tests**, verified on the local Windows/Python 3.12 shared environment on 2026-12-04. Tests cover implemented preparation and infrastructure behavior; they do not validate scientific results or establish live provider/engine access.
+The suite runs on macOS, Linux and Windows with Python 3.12 and 3.13 in CI (`.github/workflows/ci.yml`). Tests cover implemented preparation and infrastructure behavior; they do not validate scientific results or establish live provider/engine access.
 
 ## Run the suite
 
-From the repository root, after `setup_environment.py --check` has provisioned the shared environment:
-
-```powershell
-.\.venv\Scripts\python.exe -B run_tests.py
-```
-
-Linux:
+From the repository root:
 
 ```sh
-.venv/bin/python -B run_tests.py
+uv sync --locked
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
 ```
 
-`run_tests.py` uses standard-library unittest and blocks socket connections in the test process. HTTP responses, SSH/Slurm calls, and installers are mocked. Real CLI subprocess checks use only local catalog/metadata and fixture file commands, with temporary storage. No live credentials, model downloads, scientific engines, inference, or training are used. The suite returns a nonzero exit status on a failure.
+pytest-socket (`--disable-socket` in `pyproject.toml`) blocks socket use in the test process. HTTP responses, SSH/Slurm calls, and installers are mocked. Real CLI subprocess checks use only local catalog/metadata and fixture file commands, with temporary storage. No live credentials, model downloads, scientific engines, inference, or training are used. The suite returns a nonzero exit status on a failure.
 
-Standard discovery also works, although it does not add the runner's suite-wide socket guard:
-
-```powershell
-.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
-```
-
-No extra test dependency is required beyond the locked shared environment. The API-only environment is insufficient for file/analysis integration checks.
+The test and lint tools live in the `dev` dependency group of the committed lock. The API-only environment is insufficient for file/analysis integration checks.
 
 ## Current coverage
 
@@ -39,7 +30,7 @@ No extra test dependency is required beyond the locked shared environment. The A
 | CLI | Real subprocess file preparation/inspection, catalog/task creation, option propagation, invalid modes/parameters, pending/error statuses, offline vs explicitly requested mocked online checks |
 | Setup | API dependency/hash/source restrictions, locked shared sync, version/import/check failures, readiness and package records, optional checks |
 | Source reports | Import without side effects, all catalog entries represented, missing/corrupt previous evidence, independent-source failure recovery, pinned library checks, missing parser disclosure |
-| Test runner | Accidental network attempts fail the run |
+| Network guard | Outbound connections are blocked in the test process |
 
 The CP2K scaffold writes plain XYZ coordinates; its cell and periodicity remain in provenance until the input is completed. LAMMPS data needs the documented element/type mapping on readback. These tests preserve the scaffold boundaries rather than treating drafts as complete engine input sets.
 

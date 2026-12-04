@@ -56,7 +56,8 @@ def folder(source):
     if not location and source == "uploads":
         location = (
             str(Path(os.environ.get("MATERIALS_STORAGE_ROOT", ROOT / ".kitchen")) / "uploads")
-            if os.name == "nt" else "/workspace/shared/downloads"
+            if os.name == "nt"
+            else "/workspace/shared/downloads"
         )
     if not location:
         raise Pending(f"configure {setting}")
@@ -131,16 +132,20 @@ def remote(source, *, url=None, params=None):
     if params:
         defaults = dict(parse_qsl(parsed.query, keep_blank_values=True))
         # A real material search must not inherit the mp-149 readiness probe.
-        if source == "mp" and "material_ids" not in params and {
-            "formula", "chemsys", "elements"
-        }.intersection(params):
+        if (
+            source == "mp"
+            and "material_ids" not in params
+            and {"formula", "chemsys", "elements"}.intersection(params)
+        ):
             defaults.pop("material_ids", None)
         params = defaults | params
         endpoint = urlunsplit(parsed._replace(query=""))
     # Requests follows redirects internally and can buffer redirect bodies. Handle
     # redirects as explicit configuration so response size and credentials stay scoped.
     with requests.Session() as session:
-        request = requests.Request("POST" if data else "GET", endpoint, params=params, headers=headers, data=data)
+        request = requests.Request(
+            "POST" if data else "GET", endpoint, params=params, headers=headers, data=data
+        )
         prepared = session.prepare_request(request)
         settings = session.merge_environment_settings(prepared.url, {}, True, None, None)
         adapter = session.get_adapter(prepared.url)
@@ -170,7 +175,9 @@ def validate(source, payload, content_type):
     """Reject empty responses and common login/error pages."""
     if source in {"mp", "aflow", "nomad", "materials-cloud", "published", "kim", "icsd"}:
         document = json.loads(payload)
-        key = {"mp": "data", "nomad": "data", "materials-cloud": "hits", "published": "data"}.get(source)
+        key = {"mp": "data", "nomad": "data", "materials-cloud": "hits", "published": "data"}.get(
+            source
+        )
         data = document[key] if key else document
         if source == "materials-cloud":
             data = data["hits"]
@@ -183,21 +190,28 @@ def validate(source, payload, content_type):
             # returned ID; do not assert an unverified mapping to a requested ID.
             if not isinstance(data, list) or not all(
                 isinstance(record, dict)
-                and isinstance(record.get("material_id"), str) and record["material_id"]
-                and isinstance(record.get("formula_pretty"), str) and record["formula_pretty"]
+                and isinstance(record.get("material_id"), str)
+                and record["material_id"]
+                and isinstance(record.get("formula_pretty"), str)
+                and record["formula_pretty"]
                 for record in data
             ):
                 raise ValueError("invalid Materials Project metadata records")
     elif source == "cod":
-        from ase.io import read
         from io import BytesIO
+
+        from ase.io import read
 
         if len(read(BytesIO(payload), format="cif")) == 0:
             raise ValueError("CIF had no atoms")
     else:
         marker = {
-            "mptrj": b"mptrj", "nist": b"interatomic potential",
-            "nep": b"nep", "cp2k-data": b"dzvp",
+            "mptrj": b"mptrj",
+            "nist": b"interatomic potential",
+            "nep": b"nep",
+            "cp2k-data": b"dzvp",
         }[source]
-        if marker not in payload.lower() or (source in {"nep", "cp2k-data"} and "html" in content_type):
+        if marker not in payload.lower() or (
+            source in {"nep", "cp2k-data"} and "html" in content_type
+        ):
             raise ValueError("response did not contain the expected source content")
