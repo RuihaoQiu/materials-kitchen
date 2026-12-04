@@ -3,14 +3,10 @@
 import hashlib
 import importlib.util
 import json
-import sys
 from datetime import UTC, datetime
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
-import kitchen  # noqa: E402
-import suppliers  # noqa: E402
+from materials_kitchen import cli, sources
+from materials_kitchen.paths import PROJECT_ROOT as ROOT
 
 
 def main():
@@ -47,7 +43,7 @@ def main():
                     source,
                     {
                         "status": "incomplete",
-                        "reason": "previous check unreadable; run kitchen.py source " + source,
+                        "reason": "previous check unreadable; run mk source " + source,
                         "error_type": type(exc).__name__,
                     },
                 )
@@ -66,7 +62,7 @@ def main():
                 source,
                 {
                     "status": "not checked",
-                    "reason": "no previous check; run kitchen.py source " + source,
+                    "reason": "no previous check; run mk source " + source,
                 },
             )
     for source in (
@@ -79,24 +75,19 @@ def main():
         "nep",
         "cp2k-data",
     ):
-        item = suppliers.CATALOG[source]
+        item = sources.CATALOG[source]
         result = {"endpoint": item["probe"], "checked_at": datetime.now(UTC).isoformat()}
         try:
             url = None
             if source == "mptrj":
                 url = "https://api.figshare.com/v2/articles/23713842"
             elif source == "nep":
-                url = (
-                    "https://raw.githubusercontent.com/"
-                    + kitchen.PUBLIC_SAMPLES["NEP-README.md"][1]
-                )
+                url = "https://raw.githubusercontent.com/" + cli.PUBLIC_SAMPLES["NEP-README.md"][1]
             elif source == "cp2k-data":
-                url = (
-                    "https://raw.githubusercontent.com/" + kitchen.PUBLIC_SAMPLES["BASIS_MOLOPT"][1]
-                )
-            payload, ctype, origin = suppliers.remote(source, url=url)
-            bundle = kitchen.save_sample(
-                kitchen.storage(),
+                url = "https://raw.githubusercontent.com/" + cli.PUBLIC_SAMPLES["BASIS_MOLOPT"][1]
+            payload, ctype, origin = sources.remote(source, url=url)
+            bundle = cli.save_sample(
+                cli.storage(),
                 source,
                 "connection-check:" + (url or item["example"]),
                 payload,
@@ -133,7 +124,7 @@ def main():
                     limits=["large dataset files not downloaded"],
                 )
             else:
-                suppliers.validate(source, payload, ctype)
+                sources.validate(source, payload, ctype)
                 result["status"] = "verified"
                 result["operation"] = {
                     "materials-cloud": "public archive metadata",
@@ -146,22 +137,19 @@ def main():
                 }[source]
                 if source in ("nep", "cp2k-data"):
                     filename = "NEP-README.md" if source == "nep" else "BASIS_MOLOPT"
-                    if hashlib.sha256(payload).hexdigest() != kitchen.PUBLIC_SAMPLES[filename][2]:
+                    if hashlib.sha256(payload).hexdigest() != cli.PUBLIC_SAMPLES[filename][2]:
                         raise ValueError("Pinned-file checksum mismatch")
                     result["pinned_checksum_verified"] = True
                 if source == "cp2k-data":
                     pp_url = (
                         "https://raw.githubusercontent.com/"
-                        + kitchen.PUBLIC_SAMPLES["GTH_POTENTIALS"][1]
+                        + cli.PUBLIC_SAMPLES["GTH_POTENTIALS"][1]
                     )
-                    pp, pp_type, pp_origin = suppliers.remote("cp2k-data", url=pp_url)
-                    if (
-                        hashlib.sha256(pp).hexdigest()
-                        != kitchen.PUBLIC_SAMPLES["GTH_POTENTIALS"][2]
-                    ):
+                    pp, pp_type, pp_origin = sources.remote("cp2k-data", url=pp_url)
+                    if hashlib.sha256(pp).hexdigest() != cli.PUBLIC_SAMPLES["GTH_POTENTIALS"][2]:
                         raise ValueError("Pinned pseudopotential checksum mismatch")
-                    pp_bundle = kitchen.save_sample(
-                        kitchen.storage(), "cp2k-data", "pinned:GTH_POTENTIALS", pp, pp_origin
+                    pp_bundle = cli.save_sample(
+                        cli.storage(), "cp2k-data", "pinned:GTH_POTENTIALS", pp, pp_origin
                     )
                     result["pseudopotentials"] = {
                         "status": "verified",
@@ -191,11 +179,11 @@ def main():
             note(source, result)
     try:
         index_url = "https://aflow.org/prototype-encyclopedia/"
-        index_payload, index_type, index_host = suppliers.remote("aflow", url=index_url)
+        index_payload, index_type, index_host = sources.remote("aflow", url=index_url)
         if b"prototype" not in index_payload.lower():
             raise ValueError("Prototype index marker missing")
-        index_bundle = kitchen.save_sample(
-            kitchen.storage(), "aflow", "prototype-encyclopedia-index", index_payload, index_host
+        index_bundle = cli.save_sample(
+            cli.storage(), "aflow", "prototype-encyclopedia-index", index_payload, index_host
         )
         note(
             "aflow-prototypes",
@@ -211,7 +199,7 @@ def main():
     except (ValueError, OSError) as exc:
         note("aflow-prototypes", {"status": "incomplete", "error": str(exc)})
     for source in ("icsd", "vasp-potcar", "group", "local-reference", "uploads"):
-        note(source, kitchen.probe(source))
+        note(source, cli.probe(source))
     note(
         "cp2k-compute-library",
         {

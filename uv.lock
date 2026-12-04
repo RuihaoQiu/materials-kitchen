@@ -642,15 +642,19 @@ wheels = [
 [[package]]
 name = "materials-kitchen"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
+    { name = "requests" },
+]
+
+[package.optional-dependencies]
+full = [
     { name = "ase" },
     { name = "h5py" },
     { name = "matplotlib" },
     { name = "pandas" },
     { name = "pyarrow" },
     { name = "pymatgen" },
-    { name = "requests" },
     { name = "scikit-learn" },
     { name = "spglib" },
 ]
@@ -664,16 +668,17 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ase", specifier = ">=3.26,<4" },
-    { name = "h5py", specifier = ">=3.12,<4" },
-    { name = "matplotlib", specifier = ">=3.9,<4" },
-    { name = "pandas", specifier = ">=2.2,<4" },
-    { name = "pyarrow", specifier = ">=19,<25" },
-    { name = "pymatgen", specifier = ">=2025,<2027" },
+    { name = "ase", marker = "extra == 'full'", specifier = ">=3.26,<4" },
+    { name = "h5py", marker = "extra == 'full'", specifier = ">=3.12,<4" },
+    { name = "matplotlib", marker = "extra == 'full'", specifier = ">=3.9,<4" },
+    { name = "pandas", marker = "extra == 'full'", specifier = ">=2.2,<4" },
+    { name = "pyarrow", marker = "extra == 'full'", specifier = ">=19,<25" },
+    { name = "pymatgen", marker = "extra == 'full'", specifier = ">=2025,<2027" },
     { name = "requests", specifier = ">=2.32,<3" },
-    { name = "scikit-learn", specifier = ">=1.6,<2" },
-    { name = "spglib", specifier = ">=2.6,<3" },
+    { name = "scikit-learn", marker = "extra == 'full'", specifier = ">=1.6,<2" },
+    { name = "spglib", marker = "extra == 'full'", specifier = ">=2.6,<3" },
 ]
+provides-extras = ["full"]
 
 [package.metadata.requires-dev]
 dev = [

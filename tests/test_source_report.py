@@ -2,39 +2,36 @@
 
 import contextlib
 import hashlib
+import importlib
 import importlib.util
 import io
 import json
-import runpy
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import check_sources
-import kitchen
-import suppliers
+from materials_kitchen import cli, source_report, sources
 
-ROOT = Path(__file__).resolve().parents[1]
 CIF = b"data_fixture\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n_space_group_name_H-M_alt 'P 1'\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nSi1 Si 0 0 0\n"
 
 
 class SourceReportTests(unittest.TestCase):
     def test_import_does_not_start_checks_or_write_reports(self):
         with (
-            patch.object(suppliers, "remote", side_effect=AssertionError("import made a request")),
-            patch.object(kitchen, "probe", side_effect=AssertionError("import checked access")),
+            patch.object(sources, "remote", side_effect=AssertionError("import made a request")),
+            patch.object(cli, "probe", side_effect=AssertionError("import checked access")),
             patch.object(Path, "write_text", side_effect=AssertionError("import wrote a report")),
         ):
-            namespace = runpy.run_path(str(ROOT / "check_sources.py"), run_name="fixture_import")
-            self.assertTrue(callable(namespace["main"]))
+            reloaded = importlib.reload(source_report)
+            self.assertTrue(callable(reloaded.main))
 
     def run_report(
         self, *, fail_source=None, parser_available=True, previous=False, malformed_previous=False
     ):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            storage = kitchen.storage(root / "data")
+            storage = cli.storage(root / "data")
             samples = {
                 "NEP-README.md": b"NEP fixture",
                 "BASIS_MOLOPT": b"DZVP fixture",
@@ -80,12 +77,12 @@ class SourceReportTests(unittest.TestCase):
                 )
             find_spec = importlib.util.find_spec
             with (
-                patch.object(check_sources, "ROOT", root),
-                patch.object(kitchen, "storage", return_value=storage),
-                patch.object(kitchen, "PUBLIC_SAMPLES", pins),
-                patch.object(suppliers, "remote", side_effect=remote),
+                patch.object(source_report, "ROOT", root),
+                patch.object(cli, "storage", return_value=storage),
+                patch.object(cli, "PUBLIC_SAMPLES", pins),
+                patch.object(sources, "remote", side_effect=remote),
                 patch.object(
-                    kitchen,
+                    cli,
                     "probe",
                     return_value={"status": "pending", "evidence": "fixture access missing"},
                 ),
@@ -98,7 +95,7 @@ class SourceReportTests(unittest.TestCase):
                 ),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
-                self.assertEqual(check_sources.main(), 0)
+                self.assertEqual(source_report.main(), 0)
             report = json.loads((root / ".kitchen/provenance/source-connections.json").read_text())
             self.assertNotIn("mp", seen)
             self.assertNotIn("nomad", seen)
@@ -114,7 +111,7 @@ class SourceReportTests(unittest.TestCase):
 
     def test_fresh_clone_reports_every_source_without_claiming_missing_checks(self):
         report = self.run_report()
-        self.assertTrue(set(suppliers.CATALOG).issubset(report["sources"]))
+        self.assertTrue(set(sources.CATALOG).issubset(report["sources"]))
         for name in ("mp", "nomad", "aflow"):
             self.assertEqual(report["sources"][name]["status"], "not checked")
         self.assertTrue(report["sources"]["cp2k-data"]["pinned_checksum_verified"])

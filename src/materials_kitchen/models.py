@@ -10,8 +10,9 @@ from urllib.parse import quote
 
 import requests
 
-ROOT = Path(__file__).resolve().parent
-REPOSITORIES = json.loads((ROOT / "model_repositories.json").read_text(encoding="utf-8"))
+from materials_kitchen.paths import DATA_DIR, PROJECT_ROOT
+
+REPOSITORIES = json.loads((DATA_DIR / "model_repositories.json").read_text(encoding="utf-8"))
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -20,7 +21,7 @@ def now():
 
 
 def storage():
-    return Path(os.environ.get("MATERIALS_STORAGE_ROOT", ROOT / ".kitchen"))
+    return Path(os.environ.get("MATERIALS_STORAGE_ROOT", PROJECT_ROOT / ".kitchen"))
 
 
 def clean_path(path):

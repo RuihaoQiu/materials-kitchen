@@ -9,13 +9,12 @@ These commands fetch **GitHub metadata only**. They never request checkpoint con
 Use the API-only Python from the repository root:
 
 ```powershell
-$mkPython = ".\.kitchen\api-env\Scripts\python.exe"
-& $mkPython -B kitchen.py models repos
-& $mkPython -B kitchen.py models browse mace --limit 3
-& $mkPython -B kitchen.py models browse sevennet --page 1 --limit 3
-& $mkPython -B kitchen.py models browse chgnet
-& $mkPython -B kitchen.py models browse chgnet --path 0.3.0
-& $mkPython -B kitchen.py models browse nep --limit 10
+uv run mk models repos
+uv run mk models browse mace --limit 3
+uv run mk models browse sevennet --page 1 --limit 3
+uv run mk models browse chgnet
+uv run mk models browse chgnet --path 0.3.0
+uv run mk models browse nep --limit 10
 ```
 
 | Repository ID | Official source | Discovery interface |
@@ -48,13 +47,13 @@ For release repositories, use an exact tag and asset name from a listing:
 
 ```powershell
 # Example of command syntax; select the tag and asset after reviewing the listing.
-& $mkPython -B kitchen.py models plan mace --tag RELEASE_TAG --asset EXACT_ASSET_NAME --save
+uv run mk models plan mace --tag RELEASE_TAG --asset EXACT_ASSET_NAME --save
 ```
 
 For directory repositories, use a listed relative file path and, preferably, the resolved commit SHA:
 
 ```powershell
-& $mkPython -B kitchen.py models plan chgnet --path RELATIVE_CHECKPOINT_PATH --ref RESOLVED_COMMIT_SHA --save
+uv run mk models plan chgnet --path RELATIVE_CHECKPOINT_PATH --ref RESOLVED_COMMIT_SHA --save
 ```
 
 Without `--save`, the plan is printed only. With it, a unique manifest is written under `.kitchen/models/plans/` or the configured `MATERIALS_STORAGE_ROOT`. Environment credentials are not included. Plans preserve the selected source revision and artifact locator, while checkpoint license, species, domain, output units, and runtime remain unset until reviewed.

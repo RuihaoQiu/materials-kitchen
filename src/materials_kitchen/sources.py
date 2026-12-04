@@ -7,8 +7,9 @@ from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 import requests
 
-ROOT = Path(__file__).resolve().parent
-CATALOG = {item["id"]: item for item in json.loads((ROOT / "sources.json").read_text())}
+from materials_kitchen.paths import DATA_DIR, PROJECT_ROOT
+
+CATALOG = {item["id"]: item for item in json.loads((DATA_DIR / "sources.json").read_text())}
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -25,7 +26,7 @@ def mp_api_key():
     configured = os.environ.get("MP_API_KEY")
     if configured:
         return configured
-    path = ROOT / ".env"
+    path = PROJECT_ROOT / ".env"
     if not path.is_file():
         return None
     import re
@@ -55,7 +56,10 @@ def folder(source):
     location = os.environ.get(setting)
     if not location and source == "uploads":
         location = (
-            str(Path(os.environ.get("MATERIALS_STORAGE_ROOT", ROOT / ".kitchen")) / "uploads")
+            str(
+                Path(os.environ.get("MATERIALS_STORAGE_ROOT", PROJECT_ROOT / ".kitchen"))
+                / "uploads"
+            )
             if os.name == "nt"
             else "/workspace/shared/downloads"
         )
