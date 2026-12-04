@@ -1,6 +1,6 @@
 # Remote model storage and runtimes
 
-**Placement decision (2026-12-04): model weights and model execution belong on approved remote servers.** Local Windows and Codex Cloud clients retain repository metadata, selection plans, connection configuration and collected reports. They do not install model runtimes or retain checkpoint weights for execution.
+**Placement decision (2026-12-04): model weights and model execution belong on approved remote servers.** Local and cloud agent clients retain repository metadata, selection plans, connection configuration and collected reports. They do not install model runtimes or retain checkpoint weights for execution.
 
 The local MACE-MP-0 Small checkpoint was removed after this decision. Its ignored historical manifest records the removal; the model has not been copied to or downloaded on a remote server.
 
