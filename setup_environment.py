@@ -1,14 +1,15 @@
 """Install the shared preparation/analysis environment from committed locks."""
+
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import subprocess
 import sys
-from datetime import datetime, timezone
 import venv
+from datetime import UTC, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
@@ -19,19 +20,25 @@ def python_in(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="also run fixture-only infrastructure checks")
+    parser.add_argument(
+        "--check", action="store_true", help="also run fixture-only infrastructure checks"
+    )
     args = parser.parse_args()
-    if sys.version_info[:2] != (3, 12):
-        parser.error("run this setup with a working Python 3.12 interpreter")
+    if sys.version_info < (3, 12):  # noqa: UP036 - invoked by arbitrary interpreters
+        parser.error("run this setup with Python 3.12 or newer")
     provenance = ROOT / ".kitchen/provenance"
     provenance.mkdir(parents=True, exist_ok=True)
     record_path = provenance / "python-environment.json"
     record = {
-        "checked_at": datetime.now(timezone.utc).isoformat(),
-        "host": platform.node(), "platform": platform.platform(),
-        "status": "preparing", "scope": "shared preparation and analysis; no model runtime",
-        "locks": {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-                  for name in ("pyproject.toml", "uv.lock", "requirements-tools.lock")},
+        "checked_at": datetime.now(UTC).isoformat(),
+        "host": platform.node(),
+        "platform": platform.platform(),
+        "status": "preparing",
+        "scope": "shared preparation and analysis; no model runtime",
+        "locks": {
+            name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+            for name in ("pyproject.toml", "uv.lock", "requirements-tools.lock")
+        },
     }
 
     def save():
@@ -44,11 +51,25 @@ def main():
             venv.EnvBuilder(with_pip=True).create(tools)
         record["stage"] = "setup tooling"
         save()
-        subprocess.run([
-            str(python_in(tools)), "-m", "pip", "install", "--disable-pip-version-check",
-            "--no-input", "--require-hashes", "--only-binary", ":all:",
-            "--index-url", "https://pypi.org/simple", "-r", str(ROOT / "requirements-tools.lock"),
-        ], check=True, cwd=ROOT)
+        subprocess.run(
+            [
+                str(python_in(tools)),
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--no-input",
+                "--require-hashes",
+                "--only-binary",
+                ":all:",
+                "--index-url",
+                "https://pypi.org/simple",
+                "-r",
+                str(ROOT / "requirements-tools.lock"),
+            ],
+            check=True,
+            cwd=ROOT,
+        )
         uv = tools / ("Scripts/uv.exe" if os.name == "nt" else "bin/uv")
         record["uv"] = subprocess.check_output([str(uv), "--version"], text=True).strip()
         environment = os.environ.copy()
@@ -56,10 +77,21 @@ def main():
         environment.setdefault("UV_CACHE_DIR", str(ROOT / ".uv-cache"))
         record["stage"] = "locked project sync"
         save()
-        subprocess.run([
-            str(uv), "sync", "--locked", "--python", sys._base_executable,
-            "--no-python-downloads", "--project", str(ROOT),
-        ], check=True, cwd=ROOT, env=environment)
+        subprocess.run(
+            [
+                str(uv),
+                "sync",
+                "--locked",
+                "--python",
+                sys._base_executable,
+                "--no-python-downloads",
+                "--project",
+                str(ROOT),
+            ],
+            check=True,
+            cwd=ROOT,
+            env=environment,
+        )
         python = python_in(ROOT / ".venv")
         record["python"] = str(python)
         record["stage"] = "imports and dependency record"
@@ -77,22 +109,41 @@ for package, module in modules.items():
 print(json.dumps({'python_version':sys.version, 'versions':versions}))
 """
         environment.setdefault("MPLCONFIGDIR", str(ROOT / ".kitchen/cache/matplotlib"))
-        imported = subprocess.check_output([str(python), "-B", "-c", probe], text=True, cwd=ROOT, env=environment)
+        imported = subprocess.check_output(
+            [str(python), "-B", "-c", probe], text=True, cwd=ROOT, env=environment
+        )
         record.update(json.loads(imported))
-        installed = subprocess.check_output([
-            str(uv), "pip", "freeze", "--python", str(python),
-        ], text=True, cwd=ROOT, env=environment)
+        installed = subprocess.check_output(
+            [
+                str(uv),
+                "pip",
+                "freeze",
+                "--python",
+                str(python),
+            ],
+            text=True,
+            cwd=ROOT,
+            env=environment,
+        )
         (provenance / "python-installed.txt").write_text(installed, encoding="utf-8")
-        subprocess.run([str(python), "-B", "kitchen.py", "init"], check=True, cwd=ROOT, env=environment)
+        subprocess.run(
+            [str(python), "-B", "kitchen.py", "init"], check=True, cwd=ROOT, env=environment
+        )
         if args.check:
             record["stage"] = "fixture infrastructure checks"
             save()
-            checked = subprocess.check_output([str(python), "-B", "kitchen.py", "check"], text=True, cwd=ROOT, env=environment)
+            checked = subprocess.check_output(
+                [str(python), "-B", "kitchen.py", "check"], text=True, cwd=ROOT, env=environment
+            )
             result = json.loads(checked)
-            (provenance / "python-infrastructure-check.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+            (provenance / "python-infrastructure-check.json").write_text(
+                json.dumps(result, indent=2) + "\n", encoding="utf-8"
+            )
             if result.get("local", {}).get("status") != "passed":
                 raise RuntimeError("local infrastructure checks did not pass")
-            record["infrastructure_checks"] = "passed; fixtures only, remote readiness reported separately"
+            record["infrastructure_checks"] = (
+                "passed; fixtures only, remote readiness reported separately"
+            )
         record["status"] = "ready"
         record.pop("stage", None)
         save()

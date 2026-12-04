@@ -120,10 +120,10 @@ Retrieval is limited to **2 MiB per response**, uses HTTPS and inherited proxy/C
 The current regression baseline covers sources, models, storage/provenance, file adapters, compute checks, CLI behavior, setup, and reporting. Run it in the shared environment:
 
 ```powershell
-& $mkPython -B run_tests.py
+uv run pytest
 ```
 
-The runner blocks network connections in the test process; external services and installers are mocked. See [testing](TESTING.md) for the coverage matrix, commands, and limits. These tests do not run scientific calculations or validate live compute access.
+pytest-socket blocks network connections in the test process; external services and installers are mocked. See [testing](TESTING.md) for the coverage matrix, commands, and limits. These tests do not run scientific calculations or validate live compute access.
 
 Check the remaining public source connections:
 
