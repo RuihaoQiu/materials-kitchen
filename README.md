@@ -163,6 +163,8 @@ The `stock` command retrieves pinned public CP2K input files and an NEP README w
 
 ## Remote engines and ML backends
 
+**Model weights and model execution are remote-only.** The local/Cloud agent keeps catalogs, metadata and selection plans. Use versioned remote checkpoint storage, separate framework runtimes and per-job output directories. See [remote runtime organization](docs/REMOTE-RUNTIMES.md) for the proposed layout and provisioning sequence. No remote model runtime is configured yet.
+
 The remote-server connection method will be supplied separately. No engine is currently claimed to be connected.
 
 | Component | Existing adapter | Requirements before research use |
@@ -228,7 +230,7 @@ The default artifact root, `.kitchen/`, is ignored by Git. Original response bun
 | --- | --- |
 | `raw/` | Original retrieved files and response bundles |
 | `prepared/` | Converted structures, input scaffolds and transformation records |
-| `models/` | Selected model artifacts/manifests, when supplied |
+| `models/` | Local selection plans and metadata; checkpoint weights reside on approved remote servers |
 | `results/` | Future outputs and reports |
 | `tasks/` | Task-specific goals, constraints, plans, decisions and artifacts |
 | `cache/` | Disposable tooling cache |

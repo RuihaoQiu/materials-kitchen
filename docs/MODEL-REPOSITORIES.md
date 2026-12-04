@@ -65,7 +65,7 @@ The plan states `weights_downloaded: false`, `inference_performed: false`, and `
 
 No automatic model download, deserialization, framework installation, or inference operation is implemented by these commands. Once a user explicitly chooses a model and its intended use, a separate setup step can download the exact artifact, verify its checksum and license information, record the model manifest, and prepare an isolated runtime on the selected remote server.
 
-Keep model weights in persistent artifact storage rather than Git. Remote execution still requires approved server access, resource configuration, and model-specific adapters. Model selection does not authorize a scientific calculation.
+Store model weights and install model runtimes only on approved remote servers. Local/Cloud clients keep catalogs, metadata and selection plans. See [remote runtime organization](REMOTE-RUNTIMES.md). Remote execution still requires approved server access, resource configuration, and model-specific adapters. Model selection does not authorize a scientific calculation.
 ## Connection readiness — 2026-12-04
 
 All four official repositories passed repository identity and live metadata browsing checks from the local Windows checkout. MACE and SevenNet release assets were listed; CHGNet and NEP directories were listed through nonrecursive Git trees. A CHGNet child directory was also browsed at a pinned commit through the CLI. No checkpoints were downloaded, selected for use, deserialized, or executed.
