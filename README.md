@@ -8,6 +8,8 @@ The current implementation is a Python CLI: `python kitchen.py ...`. There is no
 
 ## Current readiness
 
+The shared local preparation/analysis environment was installed and verified on **2026-12-04**; see [shared Python readiness](LOCAL-ENVIRONMENT-READINESS.md). The source checks below retain their original dates.
+
 Readiness is specific to the machine and the operation tested. A working metadata query does not establish that a dataset can be fully downloaded or a model can be used by an engine.
 
 The following results were recorded on the local Windows checkout on **2026-12-03**:
@@ -32,20 +34,31 @@ The following results were recorded on the local Windows checkout on **2026-12-0
 
 See [local source readiness](LOCAL-SOURCE-READINESS.md) for details. [Cloud readiness](READINESS.md) is an earlier report from a different machine; local successes do not update that Cloud environment automatically.
 
-## Quick start: local API access
+## Quick start: shared preparation environment
 
-Run commands from the repository root. You need a working **Python 3.12** installation with `venv` and `pip`; the Windows Store Python shortcut alone is insufficient.
+Run commands from the repository root. You need a working **Python 3.12** installation with `venv` and `pip`; the Windows Store Python shortcut alone is insufficient. You can also invoke the setup script with an existing Python 3.12 virtual-environment interpreter.
 
 ```powershell
-python --version
-python setup_api.py
-$mkPython = ".\.kitchen\api-env\Scripts\python.exe"
+python setup_environment.py --check
+$mkPython = ".\.venv\Scripts\python.exe"
 & $mkPython -B kitchen.py catalog
 ```
 
-`setup_api.py` creates an isolated API-only environment with `requests` and its dependencies. Versions and artifact hashes come from `uv.lock`; installation enforces those hashes. Generated dependency records are saved as `.kitchen/api-env/requirements.lock` and `installed.txt`.
+This installs the preparation and analysis dependencies from `uv.lock` into the repository's shared `.venv`, verifies imports, and runs small file/fixture infrastructure checks. It does not run scientific calculations or models. The setup bootstraps a pinned, hash-verified `uv` in `.kitchen/tools-env` using `requirements-tools.lock`; no global `uv` installation is required. The lock is checked with `uv sync --locked` and is not regenerated.
 
-This environment supports HTTP connectors and read-only metadata checks. It does not install ASE, pymatgen, or the full preparation/analysis stack.
+Use the shared `.venv` for normal source, preparation, and analysis tasks. Do not install the same libraries into a new task-specific environment. Re-run setup when provisioning another host or when the committed dependency lock changes. Local installation does not provision a Cloud environment or remote server automatically.
+
+Setup records package versions, interpreter/host details, and lock hashes at `.kitchen/provenance/python-environment.json`, the installed package list at `python-installed.txt`, and, with `--check`, results at `python-infrastructure-check.json` in the same directory. A failed setup is recorded as incomplete; remote-engine availability is reported separately from local fixture success.
+
+### Optional lightweight API-only environment
+
+For a host that only needs HTTP connectors, `python setup_api.py` creates `.kitchen/api-env` with `requests` and its dependencies. It intentionally excludes structure preparation and analysis libraries. Its versions and artifact hashes come from `uv.lock`; records are saved as `.kitchen/api-env/requirements.lock` and `installed.txt`.
+
+```powershell
+python setup_api.py
+$mkApiPython = ".\.kitchen\api-env\Scripts\python.exe"
+& $mkApiPython -B kitchen.py catalog
+```
 
 ### Configure the Materials Project key
 
@@ -138,23 +151,25 @@ See [model repository browsing and selection](docs/MODEL-REPOSITORIES.md) for pa
 
 ## Full preparation and analysis environment
 
-Use **Python 3.12** and **uv**, from the repository root. `uv.lock` defines the full dependency set.
+Use the shared setup from the repository root. It supports Windows and Linux, installs the pinned setup tool, and synchronizes the committed project lock.
 
-Linux / Codex Cloud:
+Linux / Codex Cloud (the selected interpreter must be Python 3.12):
 
 ```sh
 bash setup.sh
-.venv/bin/python kitchen.py check
+# Alternatively: python3.12 setup_environment.py --check
+.venv/bin/python -B kitchen.py catalog
 # Optional small pinned basis/potential files and NEP listing:
-.venv/bin/python kitchen.py stock
+.venv/bin/python -B kitchen.py stock
 ```
+
+`setup.sh` uses `python3` by default. Set `MATERIALS_SETUP_PYTHON` to an approved Python 3.12 interpreter path if needed. A managed Cloud environment must run this setup in that environment's setup step; cloning or pulling the repository alone does not install packages.
 
 Windows:
 
 ```powershell
-uv sync --locked --python 3.12
-.\.venv\Scripts\python.exe kitchen.py init
-.\.venv\Scripts\python.exe kitchen.py check
+python setup_environment.py --check
+.\.venv\Scripts\python.exe -B kitchen.py catalog
 ```
 
 The full environment includes ASE, pymatgen, spglib, pandas, PyArrow, h5py, Matplotlib, and scikit-learn. The local check exercises imports, structure/format round-trips, fixture inspection, storage, and a mock job budget. `kitchen.py check --online` additionally probes catalog sources. These commands do not launch scientific engines or execute models.
@@ -193,7 +208,7 @@ SSH checks require batch-mode authentication and strict host-key verification. L
 
 ## CLI reference
 
-Use the API-only Python for source access, catalog discovery, and basic inventory. Preparation and aggregate checks require the full environment.
+Use the shared `.venv` for normal tasks. The optional API-only Python supports source access, catalog discovery, and basic inventory; preparation and aggregate checks require the full environment.
 
 | Command | Purpose |
 | --- | --- |

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$PWD/.uv-cache}"
-uv sync --locked --python 3.12
-.venv/bin/python kitchen.py init
+"${MATERIALS_SETUP_PYTHON:-python3}" setup_environment.py --check
