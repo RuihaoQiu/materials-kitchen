@@ -1,0 +1,50 @@
+# Concepts: the kitchen
+
+Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you own the restaurant. The metaphor explains the roles; the code itself uses plain names (`sources`, `engines`, `compute`, `tasks`).
+
+## Who decides what
+
+| Role | Who | Decides |
+| --- | --- | --- |
+| **Owner** | You | The goal, the budget, whether any job may run, and whether a result is good enough |
+| **Chef** | The agent | Every scientific choice: which structures and sources, functional, cutoffs, k-points, potentials, protocols, whether a result looks converged, and what to change next |
+| **Kitchen** | MK | Nothing scientific. It fetches what it is asked for, converts formats, enforces the house rules and records facts |
+
+**The kitchen makes no scientific decisions.** `mk prepare` writes a structure and a *draft* template with `<SELECT>` placeholders rather than silently choosing a cutoff; `mk inspect-output` reports a completion marker and says that it does not establish convergence. A default hidden in code would be a decision nobody sees. Named presets are acceptable only when the chef selects one explicitly and the task records that choice. Factual checks ("SCF did not converge in 60 steps") are tasting, not deciding.
+
+## The cooking loop
+
+| Step | Kitchen station | Commands |
+| --- | --- | --- |
+| Take an order | Task (the recipe) | `mk task new ID --goal "…"` |
+| Fetch ingredients | Pantry and suppliers | `mk source ID … --save --task ID` |
+| Prepare | Prep station | `mk prepare ENGINE FILE --task ID` |
+| Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
+| Cook | Remote engines | *not yet implemented; every job will need the owner's approval* |
+| Watch the pot | Scheduler | `mk scheduler` (read-only today) |
+| Taste | Output inspection | `mk inspect-output ENGINE FILE --task ID` |
+| Change an ingredient and recook | A new attempt | `mk attempt new ID --change "…" --reason "…"` |
+| Review | The recipe history | `mk task show ID` |
+
+## The recipe: tasks, attempts and the ledger
+
+```text
+<storage>/tasks/<task-id>/
+  task.json          goal, constraints, budget
+  plan.md            the chef's plan
+  decisions.md       the chef's reasoning for each choice
+  report.md          the outcome, for the owner
+  ledger.jsonl       append-only log of every kitchen action
+  code/              the chef's own scripts
+  attempts/
+    1/  attempt.json  inputs/  outputs/
+    2/  attempt.json  inputs/  outputs/    derived_from 1, with change and reason
+```
+
+- **Attempt.** One set of inputs to cook. Attempt 1 is created with the task. Every later attempt is a recook: it names its parent, *what* changed and *why*. Without `--from`, the parent is the latest attempt.
+- **Ledger.** Each command run with `--task` appends one line: the time, action, attempt, safe arguments, input and output files with SHA-256 checksums, and any reported result. Lines are never rewritten. Query-string values and parameters whose names look secret (key, token, secret, password, signature) are kept out of it.
+- **Facts versus judgement.** The ledger and attempt records hold facts. The chef's reasoning goes into `decisions.md` and each attempt's `reason`. Reading `mk task show` together with `decisions.md` shows what was cooked, from which ingredients, and why each change was made.
+
+## House rules
+
+The kitchen enforces these regardless of the chef: bounded HTTPS retrieval (2 MiB, no redirects), credentials only sent to their own source, licensed files presence-checked only, provenance on everything saved, and model weights and scientific execution only on approved remote servers. Running a job will always need the owner's explicit approval. The kitchen cannot tell a command typed by the owner from one run by the chef, so that gate lives in the agent's permission settings, and the ledger records each approval.

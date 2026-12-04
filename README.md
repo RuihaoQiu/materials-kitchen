@@ -2,6 +2,8 @@
 
 Materials Kitchen (MK) connects a coding agent to materials databases, research archives, model repositories and preparation tools. It keeps retrieved data and its provenance together, and prepares (but does not run) inputs for simulation engines on remote compute servers.
 
+The agent is the chef and MK the kitchen: the agent makes every scientific choice, while MK fetches, prepares, records and enforces the house rules. See [concepts](docs/CONCEPTS.md).
+
 **Scope.** Source access, structure and input preparation, output inspection and read-only infrastructure checks. MK does not run DFT, MD, relaxations, training or model inference. VASP, CP2K, LAMMPS, GPUMD and ML runtimes belong on separately configured remote servers.
 
 ## Install
@@ -44,6 +46,20 @@ cp .env.example .env
 | `REMOTE_VASP_EXECUTABLE` (and `REMOTE_` for each engine above) | Engine command names on the remote host |
 
 Keep credentials out of URLs, command arguments, reports and commits.
+
+## Work as a task
+
+A task is the recipe: its goal, the chef's notes, numbered attempts and an append-only ledger of every action run with `--task`.
+
+```sh
+uv run mk task new sio2-polymorphs --goal "Compare SiO2 polymorph energies"
+uv run mk source mp --param formula=SiO2 --param _limit=5 --save --task sio2-polymorphs
+uv run mk prepare vasp structure.cif --task sio2-polymorphs        # into attempts/1/inputs/vasp
+uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
+uv run mk task show sio2-polymorphs
+```
+
+Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Secrets in query strings and secret-looking parameters are never written. See [concepts](docs/CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
 
 ## Retrieve data
 
@@ -113,15 +129,16 @@ SSH checks use batch mode and strict host-key verification. Job submission, canc
 | `mk source-report` | Probe all public sources and write a connection report |
 | `mk models repos` / `browse REPO` / `plan REPO ... [--save]` | Model repository metadata and selection plans |
 | `mk init` | Create the storage layout |
-| `mk task TASK_ID` | Create a task folder with plan, decisions, report and `task.json` |
+| `mk task new ID [--goal TEXT]` / `task show ID` | Create a task with attempt 1 / summarize its attempts |
+| `mk attempt new TASK --change TEXT --reason TEXT [--from N]` | Recook: a new attempt derived from an earlier one |
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the remote host |
 | `mk scheduler [--job-id ID]` | Read-only Slurm partition or job status |
-| `mk prepare ENGINE INPUT NEW_DIR` | Write a structure and draft input scaffold |
+| `mk prepare ENGINE INPUT (NEW_DIR \| --task ID)` | Write a structure and draft input scaffold |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
 
-Commands print JSON. A `pending` or `failed` status exits with code 1; invalid options or missing configuration exit with code 2.
+`source --save`, `prepare` and `inspect-*` accept `--task ID [--attempt N]` to record the action in that task's ledger. Commands print JSON. A `pending` or `failed` status exits with code 1; invalid options or missing configuration exit with code 2.
 
 ## Storage and provenance
 
@@ -133,7 +150,7 @@ Artifacts live under the storage root (`.kitchen/` by default, ignored by Git):
 | `prepared/` | Converted structures, input scaffolds and transformation records |
 | `models/` | Model selection plans; checkpoint weights stay on remote servers |
 | `results/` | Outputs and reports |
-| `tasks/` | Per-task goals, constraints, plans, decisions and artifacts |
+| `tasks/` | Recipes: goal, notes, attempts and the action ledger |
 | `provenance/` | Connection reports and evidence |
 | `cache/` | Disposable tooling cache |
 | `uploads/` | Default upload folder (create it before use) |
