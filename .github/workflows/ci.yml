@@ -26,8 +26,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Every OS on the minimum Python; newer Pythons on Linux only, to keep the
+        # scarcer macOS and Windows runners to one job per run.
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.12", "3.13"]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

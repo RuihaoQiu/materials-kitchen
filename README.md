@@ -148,7 +148,7 @@ uv run ruff check .
 uv run ruff format .
 ```
 
-CI runs lint and the test suite on Linux, macOS and Windows with Python 3.12 and 3.13. See [testing](TESTING.md) for coverage and limits.
+CI runs lint and the test suite on Linux, macOS and Windows with Python 3.12, plus Linux with Python 3.13. See [testing](TESTING.md) for coverage and limits.
 
 ## Agent guidance and skills
 
