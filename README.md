@@ -215,9 +215,13 @@ Use the API-only Python for source access, catalog discovery, and basic inventor
 
 Input scaffolds require scientific settings and compatible libraries before use. Marker inspection alone does not establish successful convergence or valid results.
 
-## Codex skills
+## Codex agent guidance and skills
 
-Open the Materials Kitchen repository as a Codex project to use these skills. Both work with local files and require no MCP server or simulation engine.
+Open this repository folder itself as the Codex project and start the task chat there. A chat started in a sibling Work Vault folder will not automatically discover this repository's instructions merely because the repository is mentioned.
+
+Read [AGENTS.md](AGENTS.md) for the source-first workflow, task provenance, input-preparation stopping point, and remote-only model policy. For structure retrieval, use an appropriate MK connector before an open-web fallback; web searches remain available for context and official documentation. After adding or updating project guidance, start a fresh chat from the repository to verify that the instructions are loaded.
+
+The following skills work with local files and require no MCP server or simulation engine.
 
 - [`$general-property-units`](.agents/skills/general-property-units/SKILL.md) checks and converts energy, force, stress, and pressure units.
 - [`$general-peer-review`](.agents/skills/general-peer-review/SKILL.md) reviews a local research plan, simulation protocol, or results report.
