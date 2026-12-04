@@ -1,6 +1,6 @@
 # Regression tests
 
-The suite runs on macOS, Linux and Windows with Python 3.12 and 3.13 in CI (`.github/workflows/ci.yml`). Tests cover implemented preparation and infrastructure behavior; they do not validate scientific results or establish live provider/engine access.
+The suite runs in CI on macOS, Linux and Windows with Python 3.12, and on Linux with Python 3.13 (`.github/workflows/ci.yml`). Tests cover implemented preparation and infrastructure behavior; they do not validate scientific results or establish live provider/engine access.
 
 ## Run the suite
 
