@@ -2,15 +2,15 @@
 
 import hashlib
 import json
-import os
 import re
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from urllib.parse import quote
 
 import requests
 
-from materials_kitchen.paths import DATA_DIR, PROJECT_ROOT
+from materials_kitchen import config
+from materials_kitchen.paths import DATA_DIR
 
 REPOSITORIES = json.loads((DATA_DIR / "model_repositories.json").read_text(encoding="utf-8"))
 MAX_BYTES = 2 * 1024 * 1024
@@ -18,10 +18,6 @@ MAX_BYTES = 2 * 1024 * 1024
 
 def now():
     return datetime.now(UTC).isoformat()
-
-
-def storage():
-    return Path(os.environ.get("MATERIALS_STORAGE_ROOT", PROJECT_ROOT / ".kitchen"))
 
 
 def clean_path(path):
@@ -54,7 +50,7 @@ def get_json(provider, suffix="", params=None):
     immutable = suffix.startswith("/git/trees/") or bool(
         re.fullmatch(r"/commits/[0-9a-f]{40}", suffix)
     )
-    cache = storage() / "cache/model-repositories"
+    cache = config.storage_root() / "cache/model-repositories"
     cache.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(json.dumps([url, params], sort_keys=True).encode()).hexdigest()
     target = cache / (key + ".json")
@@ -318,7 +314,7 @@ def plan(provider, *, tag=None, asset=None, path=None, ref="HEAD", save=False):
             }
         )
     if save:
-        directory = storage() / "models/plans"
+        directory = config.storage_root() / "models/plans"
         directory.mkdir(parents=True, exist_ok=True)
         import tempfile
 

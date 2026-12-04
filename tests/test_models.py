@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from materials_kitchen import models
+from materials_kitchen import config, models
 
 RELEASE = {
     "tag_name": "fixture-v1",
@@ -124,7 +124,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_saved_plan_never_claims_artifact_is_downloaded(self):
         with (
             tempfile.TemporaryDirectory() as temp,
-            patch.object(models, "storage", return_value=Path(temp)),
+            patch.object(config, "storage_root", return_value=Path(temp)),
             patch.object(models, "get_json", return_value=(RELEASE, {})),
         ):
             result = models.plan("mace", tag="fixture-v1", asset="weights.model", save=True)

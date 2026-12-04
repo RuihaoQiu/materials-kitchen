@@ -1,24 +1,24 @@
 """Read-only remote compute inspection and a mock job budget."""
 
-import os
 import re
 import shlex
 import shutil
 import subprocess
 
+from materials_kitchen import config
 from materials_kitchen.engines import BACKENDS
 
 
 def compute_inventory():
     """Check configured engine names on the approved remote host."""
-    host = os.environ.get("MATERIALS_COMPUTE_SSH")
+    host = config.setting("MATERIALS_COMPUTE_SSH")
     if not host:
         return {"status": "pending", "reason": "configure MATERIALS_COMPUTE_SSH"}
     remote = {}
     for name, item in BACKENDS.items():
         if "command" not in item:
             continue
-        binary = os.environ.get(f"REMOTE_{item['setting']}", item["command"])
+        binary = config.setting(f"REMOTE_{item['setting']}") or item["command"]
         if binary.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_./+-]+", binary):
             raise ValueError("remote executable must be a command name or path")
         remote[name] = remote_read(host, ["command", "-v", binary])
@@ -48,7 +48,7 @@ def scheduler_check(job_id=None):
         if job_id
         else ["sinfo", "--noheader", "--format=%P|%a|%l|%D|%G"]
     )
-    host = os.environ.get("MATERIALS_COMPUTE_SSH")
+    host = config.setting("MATERIALS_COMPUTE_SSH")
     if host:
         return remote_read(host, command)
     if not shutil.which(command[0]):

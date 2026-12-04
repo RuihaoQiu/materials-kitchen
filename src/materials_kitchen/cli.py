@@ -12,9 +12,11 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from materials_kitchen import compute, engines, sources
-from materials_kitchen.paths import FIXTURES_DIR, PROJECT_ROOT
+from materials_kitchen import compute, config, engines, sources
+from materials_kitchen.paths import FIXTURES_DIR
 
+PACKAGE_NAME = "materials_kitchen"
+FULL_EXTRA_HINT = "install the full extra with `uv sync --all-extras`"
 LAYOUT = ("raw", "prepared", "models", "results", "cache", "tasks", "provenance")
 PUBLIC_SAMPLES = {
     "BASIS_MOLOPT": (
@@ -40,7 +42,7 @@ def now():
 
 
 def storage(root=None):
-    root = root or Path(os.environ.get("MATERIALS_STORAGE_ROOT", PROJECT_ROOT / ".kitchen"))
+    root = root or config.storage_root()
     for name in LAYOUT:
         (root / name).mkdir(parents=True, exist_ok=True)
     return root
@@ -218,7 +220,7 @@ def local_checks():
         bundle = save_sample(
             root, "fixtures", fixture.name, fixture.read_bytes(), "repository fixture"
         )
-        record = json.loads((bundle / "provenance.json").read_text())
+        record = json.loads((bundle / "provenance.json").read_text(encoding="utf-8"))
         assert record["sha256"] == hashlib.sha256((bundle / "artifact").read_bytes()).hexdigest()
         atoms = read(bundle / "artifact", format="extxyz")
         assert AseAtomsAdaptor.get_structure(atoms).composition.num_atoms == len(atoms) == 2
@@ -238,7 +240,7 @@ def local_checks():
         assert pd.read_parquet(table).equals(frame)
         assert engines.model_metadata(FIXTURES_DIR / "nep.header")["species"] == ["Si"]
         task = init_task(root, "readiness-fixture")
-        assert json.loads((task / "task.json").read_text())["jobs"] == []
+        assert json.loads((task / "task.json").read_text(encoding="utf-8"))["jobs"] == []
         jobs = compute.MockJobs(cpu_hours=2, gpu_hours=1)
         job = jobs.submit(1, 1)
         try:
@@ -427,6 +429,10 @@ def main():
                     result["bundle"] = str(
                         save_sample(storage(), args.id, identifier, payload, origin)
                     )
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").startswith(PACKAGE_NAME):
+            raise
+        parser.exit(2, f"{exc.name} is not installed; {FULL_EXTRA_HINT}\n")
     except (sources.Pending, ValueError, OSError) as exc:
         parser.exit(2, f"{exc}\n")
     print(json.dumps(result, indent=2))

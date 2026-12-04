@@ -10,7 +10,7 @@ from unittest.mock import patch
 import requests
 from test_source_transport import response
 
-from materials_kitchen import models
+from materials_kitchen import config, models
 
 
 class MetadataTransportTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class MetadataTransportTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        context = patch.object(models, "storage", return_value=self.root)
+        context = patch.object(config, "storage_root", return_value=self.root)
         context.start()
         self.addCleanup(context.stop)
 
@@ -198,7 +198,7 @@ class StorageSelectionTests(unittest.TestCase):
             patch.dict(os.environ, {"MATERIALS_STORAGE_ROOT": temporary}),
             patch.object(models, "get_json", return_value=(release, {})),
         ):
-            self.assertEqual(models.storage(), Path(temporary))
+            self.assertEqual(config.storage_root(), Path(temporary))
             result = models.plan("mace", tag="fixture", asset="weights.model", save=True)
             path = Path(result["plan_file"])
             self.assertTrue(path.is_relative_to(Path(temporary) / "models/plans"))
