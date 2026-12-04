@@ -1,393 +1,249 @@
-"""Command-line entry points for infrastructure and artifact preparation."""
+"""The `mk` command line: argument parsing and one handler per subcommand."""
 
 import argparse
 import concurrent.futures
 import hashlib
-import importlib
-import importlib.metadata
 import json
-import os
-import re
-import tempfile
-from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
-from materials_kitchen import compute, config, engines, sources
-from materials_kitchen.paths import FIXTURES_DIR
+from materials_kitchen import checks, compute, engines, pinned, sources, storage
 
 PACKAGE_NAME = "materials_kitchen"
 FULL_EXTRA_HINT = "install the full extra with `uv sync --all-extras`"
-LAYOUT = ("raw", "prepared", "models", "results", "cache", "tasks", "provenance")
-PUBLIC_SAMPLES = {
-    "BASIS_MOLOPT": (
-        "cp2k-data",
-        "cp2k/cp2k/3d5d2e53f790f2bb141e53f5828b042784dd6017/data/BASIS_MOLOPT",
-        "686dd72e7601ee41d4a173e4c7c3946f1e750f03095090f44d3821c180a81a61",
-    ),
-    "GTH_POTENTIALS": (
-        "cp2k-data",
-        "cp2k/cp2k/3d5d2e53f790f2bb141e53f5828b042784dd6017/data/GTH_POTENTIALS",
-        "5a9bfbc3b37a55917ade4fb704b80546d210d843759b94e3915e74acfc3fafb2",
-    ),
-    "NEP-README.md": (
-        "nep",
-        "brucefan1983/GPUMD/d119af1a86b070e42aed65edbe5e795d3f62332b/potentials/nep/readme.md",
-        "cbcd74274088d63a00541d192fefc0803f592f2d713b45862a9c0c56b2ef7726",
-    ),
-}
+MODEL_REPOSITORIES = ("mace", "chgnet", "sevennet", "nep")
+PROBE_WORKERS = 8
+UNREADY_STATUSES = {"failed", "pending"}
+USAGE_ERROR = 2
 
 
-def now():
-    return datetime.now(UTC).isoformat()
+def handle_init(args: argparse.Namespace) -> dict[str, Any]:
+    return {"storage": str(storage.ensure_layout())}
 
 
-def storage(root=None):
-    root = root or config.storage_root()
-    for name in LAYOUT:
-        (root / name).mkdir(parents=True, exist_ok=True)
-    return root
+def handle_catalog(args: argparse.Namespace) -> dict[str, Any]:
+    from materials_kitchen.models import REPOSITORIES
 
-
-def save_sample(root, source, identifier, payload, origin):
-    digest = hashlib.sha256(payload).hexdigest()
-    # Unique directories keep retrieval provenance separate even for identical bytes.
-    bundle = Path(tempfile.mkdtemp(prefix=f"{source}-", dir=root / "raw"))
-    artifact = bundle / "artifact"
-    artifact.write_bytes(payload)
-    record = {
-        "source": source,
-        "identifier": identifier,
-        "origin": origin,
-        "sha256": digest,
-        "bytes": len(payload),
-        "retrieved_at": now(),
-    }
-    (bundle / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
-    return bundle
-
-
-def fetch_pinned():
-    root = storage()
-    ready = {}
-    for filename, (source, revision_path, expected) in PUBLIC_SAMPLES.items():
-        target = root / "raw" / "pinned" / expected / filename
-        url = f"https://raw.githubusercontent.com/{revision_path}"
-        if target.exists():
-            payload = target.read_bytes()
-        else:
-            payload = sources.get(source).fetch(url=url).payload
-        if hashlib.sha256(payload).hexdigest() != expected:
-            raise ValueError(f"checksum mismatch for {filename}")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if not target.exists():
-            with target.open("xb") as stream:
-                stream.write(payload)
-        record = target.parent / "provenance.json"
-        if not record.exists():
-            record.write_text(
-                json.dumps(
-                    {
-                        "source": source,
-                        "url": url,
-                        "sha256": expected,
-                        "bytes": len(payload),
-                        "recorded_at": now(),
-                    },
-                    indent=2,
-                )
-                + "\n"
-            )
-        ready[filename] = str(target)
-    return ready
-
-
-def init_task(root, task):
-    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}", task):
-        raise ValueError("task ID must contain only letters, digits, underscores or hyphens")
-    folder = root / "tasks" / task
-    folder.mkdir(exist_ok=False)
-    for name in ("code", "inputs", "outputs"):
-        (folder / name).mkdir()
-    (folder / "task.json").write_text(
-        json.dumps(
-            {
-                "goal": "",
-                "constraints": [],
-                "budget": {
-                    "cpu_hours": None,
-                    "gpu_hours": None,
-                    "wall_hours": None,
-                    "cost": None,
-                    "currency": None,
-                },
-                "sources": [],
-                "jobs": [],
-                "prepared_artifacts": [],
-                "validation": [],
-                "created_at": now(),
-            },
-            indent=2,
-        )
-        + "\n"
-    )
-    for name in ("plan", "decisions", "report"):
-        (folder / f"{name}.md").write_text(f"# {name.title()}\n")
-    return folder
-
-
-def local_checks():
-    cache = storage() / "cache"
-    os.environ.setdefault("XDG_CACHE_HOME", str(cache))
-    os.environ.setdefault("MPLCONFIGDIR", str(cache / "matplotlib"))
-    import pandas as pd
-    from ase.io import read, write
-    from pymatgen.io.ase import AseAtomsAdaptor
-
-    packages = {
-        "ase": "ase.io",
-        "pymatgen": "pymatgen.core",
-        "spglib": "spglib",
-        "matplotlib": "matplotlib.pyplot",
-        "pandas": "pandas",
-        "pyarrow": "pyarrow.parquet",
-        "scikit-learn": "sklearn",
-        "h5py": "h5py",
-        "requests": "requests",
-    }
-    versions = {
-        name: importlib.metadata.version(name)
-        for name, module in packages.items()
-        if importlib.import_module(module)
-    }
-    with tempfile.TemporaryDirectory(dir=storage() / "cache") as temporary:
-        root = storage(Path(temporary))
-        fixture = FIXTURES_DIR / "structure.extxyz"
-        bundle = save_sample(
-            root, "fixtures", fixture.name, fixture.read_bytes(), "repository fixture"
-        )
-        record = json.loads((bundle / "provenance.json").read_text(encoding="utf-8"))
-        assert record["sha256"] == hashlib.sha256((bundle / "artifact").read_bytes()).hexdigest()
-        atoms = read(bundle / "artifact", format="extxyz")
-        assert AseAtomsAdaptor.get_structure(atoms).composition.num_atoms == len(atoms) == 2
-        cif = root / "prepared" / "structure.cif"
-        write(cif, atoms)
-        assert read(cif).get_chemical_symbols() == atoms.get_chemical_symbols()
-        for engine, (filename, format_name, template, _) in engines.INPUTS.items():
-            output = root / "prepared" / engine
-            engines.prepare(engine, atoms, output)
-            assert len(read(output / filename, format=format_name)) == len(atoms)
-            assert (output / template).stat().st_size > 0
-            result = engines.inspect_output(engine, FIXTURES_DIR / f"{engine}.out")
-            assert result.get("completion_marker_seen") or result.get("numeric_rows") == 2
-        frame = pd.DataFrame({"artifact": ["fixture"], "bytes": [record["bytes"]]})
-        table = root / "results" / "metadata.parquet"
-        frame.to_parquet(table)
-        assert pd.read_parquet(table).equals(frame)
-        assert engines.model_metadata(FIXTURES_DIR / "nep.header")["species"] == ["Si"]
-        task = init_task(root, "readiness-fixture")
-        assert json.loads((task / "task.json").read_text(encoding="utf-8"))["jobs"] == []
-        jobs = compute.MockJobs(cpu_hours=2, gpu_hours=1)
-        job = jobs.submit(1, 1)
-        try:
-            jobs.submit(1, 1)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("mock scheduler accepted an over-budget job")
-        jobs.cancel(job)
-        assert jobs.jobs[job]["state"] == "canceled" and jobs.remaining == [2, 1]
     return {
-        "status": "passed",
-        "versions": versions,
-        "checks": [
-            "artifact checksum and provenance",
-            "ASE/pymatgen and CIF round-trip",
-            "four engine input and output fixtures",
-            "Parquet round-trip",
-            "NEP header",
-            "task layout and mock scheduler budget",
-        ],
+        "sources": sources.CATALOG,
+        "backends": engines.BACKENDS,
+        "model_repositories": REPOSITORIES,
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("init", "catalog", "inventory", "remote-inventory", "source-report"):
-        commands.add_parser(name)
-    commands.add_parser("fetch-pinned", aliases=["stock"])
-    model_repos = commands.add_parser(
-        "models", help="Browse repository metadata; never download weights or run inference"
+def handle_inventory(args: argparse.Namespace) -> dict[str, Any]:
+    return engines.inventory()
+
+
+def handle_remote_inventory(args: argparse.Namespace) -> dict[str, Any]:
+    return compute.compute_inventory()
+
+
+def handle_scheduler(args: argparse.Namespace) -> dict[str, Any]:
+    return compute.scheduler_check(args.job_id)
+
+
+def handle_fetch_pinned(args: argparse.Namespace) -> dict[str, Any]:
+    return pinned.fetch_pinned_files()
+
+
+def handle_task(args: argparse.Namespace) -> dict[str, Any]:
+    return {"task": str(storage.create_task(storage.ensure_layout(), args.id))}
+
+
+def handle_models(args: argparse.Namespace) -> dict[str, Any]:
+    from materials_kitchen import models
+
+    if args.model_command == "repos":
+        return {
+            "repositories": models.REPOSITORIES,
+            "weights_downloaded": False,
+            "inference_performed": False,
+        }
+    if args.model_command == "browse":
+        return models.browse(
+            args.repository, page=args.page, limit=args.limit, path=args.path, ref=args.ref
+        )
+    return models.plan(
+        args.repository,
+        tag=args.tag,
+        asset=args.asset,
+        path=args.path,
+        ref=args.ref,
+        save=args.save,
     )
-    model_commands = model_repos.add_subparsers(dest="model_command", required=True)
-    model_commands.add_parser("repos")
-    browse_models = model_commands.add_parser("browse")
-    browse_models.add_argument("repository", choices=("mace", "chgnet", "sevennet", "nep"))
-    browse_models.add_argument("--page", type=int, default=1)
-    browse_models.add_argument("--limit", type=int, default=5)
-    browse_models.add_argument("--path", default="")
-    browse_models.add_argument("--ref", default="HEAD")
-    plan_model = model_commands.add_parser("plan")
-    plan_model.add_argument("repository", choices=("mace", "chgnet", "sevennet", "nep"))
-    plan_model.add_argument("--tag")
-    plan_model.add_argument("--asset")
-    plan_model.add_argument("--path")
-    plan_model.add_argument("--ref", default="HEAD")
-    plan_model.add_argument("--save", action="store_true")
+
+
+def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
+    from ase.io import read
+
+    with args.file.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    origin = {"filename": args.file.name, "sha256": digest}
+    engines.prepare(args.engine, read(args.file), args.output, source=origin)
+    return {"template_directory": str(args.output)}
+
+
+def handle_inspect_output(args: argparse.Namespace) -> dict[str, Any]:
+    return engines.inspect_output(args.engine, args.file)
+
+
+def handle_inspect_nep(args: argparse.Namespace) -> dict[str, Any]:
+    return engines.model_metadata(args.file)
+
+
+def handle_check(args: argparse.Namespace) -> dict[str, Any]:
+    result = {
+        "checked_at": storage.utc_now(),
+        "local": checks.run_local_checks(),
+        "engines": engines.inventory(),
+        "scheduler": compute.scheduler_check(),
+    }
+    if args.online:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=PROBE_WORKERS) as executor:
+            statuses = executor.map(lambda name: sources.get(name).probe(), sources.CATALOG)
+            result["sources"] = dict(zip(sources.CATALOG, statuses, strict=True))
+    return result
+
+
+def handle_source(args: argparse.Namespace) -> dict[str, Any]:
+    source = sources.get(args.id)
+    is_folder = isinstance(source, sources.FolderSource)
+    if args.file and not is_folder:
+        raise ValueError("--file selects an item from a configured folder source")
+    if is_folder and (args.url or args.param):
+        raise ValueError("folder sources use --file")
+    if args.file:
+        return _retrieved(args, source, source.read_file(args.file), "configured local folder")
+    if args.url or args.param or args.save and source.entry["probe"]:
+        sample = source.fetch(url=args.url, params=_parse_params(args.param))
+        return _retrieved(args, source, sample.payload, sample.host)
+    if args.save:
+        raise ValueError("specify a selected file or a bounded query when saving")
+    result = source.probe()
+    if is_folder and source.discloses_names and result["status"] == "verified directory":
+        result["sample_names"] = source.list_names()
+    return result
+
+
+def _parse_params(parameters: list[str]) -> dict[str, str]:
+    if any("=" not in parameter for parameter in parameters):
+        raise ValueError("expected --param KEY=VALUE")
+    return dict(parameter.split("=", 1) for parameter in parameters)
+
+
+def _retrieved(
+    args: argparse.Namespace, source: sources.Source, payload: bytes, origin: str
+) -> dict[str, Any]:
+    result = {
+        "bytes": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "origin": origin,
+    }
+    if args.save:
+        root = storage.ensure_layout()
+        bundle = storage.save_sample(root, args.id, _identifier(args, source), payload, origin)
+        result["bundle"] = str(bundle)
+    return result
+
+
+def _identifier(args: argparse.Namespace, source: sources.Source) -> str:
+    # Query strings may carry signed keys, so a URL is recorded by its path alone.
+    if args.url:
+        return urlsplit(args.url).path
+    return args.file or ("custom API query" if args.param else source.entry["example"])
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mk", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    simple = {
+        "init": handle_init,
+        "catalog": handle_catalog,
+        "inventory": handle_inventory,
+        "remote-inventory": handle_remote_inventory,
+    }
+    for name, handler in simple.items():
+        commands.add_parser(name).set_defaults(handler=handler)
+    commands.add_parser("source-report").set_defaults(handler=None)
+    commands.add_parser("fetch-pinned", aliases=["stock"]).set_defaults(handler=handle_fetch_pinned)
+    _add_models_parser(commands)
     task = commands.add_parser("task")
     task.add_argument("id")
+    task.set_defaults(handler=handle_task)
     check = commands.add_parser("check")
     check.add_argument("--online", action="store_true")
+    check.set_defaults(handler=handle_check)
+    _add_source_parser(commands)
+    _add_engine_parsers(commands)
+    scheduler = commands.add_parser("scheduler")
+    scheduler.add_argument("--job-id")
+    scheduler.set_defaults(handler=handle_scheduler)
+    return parser
+
+
+def _add_models_parser(commands: argparse._SubParsersAction) -> None:
+    models = commands.add_parser(
+        "models", help="Browse repository metadata; never download weights or run inference"
+    )
+    models.set_defaults(handler=handle_models)
+    model_commands = models.add_subparsers(dest="model_command", required=True)
+    model_commands.add_parser("repos")
+    browse = model_commands.add_parser("browse")
+    browse.add_argument("repository", choices=MODEL_REPOSITORIES)
+    browse.add_argument("--page", type=int, default=1)
+    browse.add_argument("--limit", type=int, default=5)
+    browse.add_argument("--path", default="")
+    browse.add_argument("--ref", default="HEAD")
+    plan = model_commands.add_parser("plan")
+    plan.add_argument("repository", choices=MODEL_REPOSITORIES)
+    plan.add_argument("--tag")
+    plan.add_argument("--asset")
+    plan.add_argument("--path")
+    plan.add_argument("--ref", default="HEAD")
+    plan.add_argument("--save", action="store_true")
+
+
+def _add_source_parser(commands: argparse._SubParsersAction) -> None:
     source = commands.add_parser("source")
     source.add_argument("id", choices=sources.CATALOG)
     source.add_argument("--url")
     source.add_argument("--param", action="append", default=[], metavar="KEY=VALUE")
     source.add_argument("--file", help="read a selected file from a configured local source")
     source.add_argument("--save", action="store_true")
+    source.set_defaults(handler=handle_source)
+
+
+def _add_engine_parsers(commands: argparse._SubParsersAction) -> None:
     prepare = commands.add_parser("prepare")
     prepare.add_argument("engine", choices=engines.INPUTS)
     prepare.add_argument("file", type=Path)
     prepare.add_argument("output", type=Path)
+    prepare.set_defaults(handler=handle_prepare)
     inspect = commands.add_parser("inspect-output")
     inspect.add_argument("engine", choices=engines.INPUTS)
     inspect.add_argument("file", type=Path)
-    model = commands.add_parser("inspect-nep")
-    model.add_argument("file", type=Path)
-    scheduler = commands.add_parser("scheduler")
-    scheduler.add_argument("--job-id")
-    args = parser.parse_args()
+    inspect.set_defaults(handler=handle_inspect_output)
+    nep = commands.add_parser("inspect-nep")
+    nep.add_argument("file", type=Path)
+    nep.set_defaults(handler=handle_inspect_nep)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "source-report":
         from materials_kitchen import source_report
 
         return source_report.main()
     try:
-        if args.command == "models":
-            from materials_kitchen import models
-
-            if args.model_command == "repos":
-                result = {
-                    "repositories": models.REPOSITORIES,
-                    "weights_downloaded": False,
-                    "inference_performed": False,
-                }
-            elif args.model_command == "browse":
-                result = models.browse(
-                    args.repository, page=args.page, limit=args.limit, path=args.path, ref=args.ref
-                )
-            else:
-                result = models.plan(
-                    args.repository,
-                    tag=args.tag,
-                    asset=args.asset,
-                    path=args.path,
-                    ref=args.ref,
-                    save=args.save,
-                )
-        elif args.command == "init":
-            result = {"storage": str(storage())}
-        elif args.command in ("fetch-pinned", "stock"):
-            result = fetch_pinned()
-        elif args.command == "task":
-            result = {"task": str(init_task(storage(), args.id))}
-        elif args.command == "catalog":
-            from materials_kitchen.models import REPOSITORIES
-
-            result = {
-                "sources": sources.CATALOG,
-                "backends": engines.BACKENDS,
-                "model_repositories": REPOSITORIES,
-            }
-        elif args.command == "inventory":
-            result = engines.inventory()
-        elif args.command == "remote-inventory":
-            result = compute.compute_inventory()
-        elif args.command == "scheduler":
-            result = compute.scheduler_check(args.job_id)
-        elif args.command == "inspect-output":
-            result = engines.inspect_output(args.engine, args.file)
-        elif args.command == "inspect-nep":
-            result = engines.model_metadata(args.file)
-        elif args.command == "prepare":
-            from ase.io import read
-
-            with args.file.open("rb") as stream:
-                source = {
-                    "filename": args.file.name,
-                    "sha256": hashlib.file_digest(stream, "sha256").hexdigest(),
-                }
-            engines.prepare(args.engine, read(args.file), args.output, source=source)
-            result = {"template_directory": str(args.output)}
-        elif args.command == "check":
-            result = {
-                "checked_at": now(),
-                "local": local_checks(),
-                "engines": engines.inventory(),
-                "scheduler": compute.scheduler_check(),
-            }
-            if args.online:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
-                    result["sources"] = dict(
-                        zip(
-                            sources.CATALOG,
-                            executor.map(lambda name: sources.get(name).probe(), sources.CATALOG),
-                            strict=True,
-                        )
-                    )
-        else:
-            item = sources.CATALOG[args.id]
-            source = sources.get(args.id)
-            is_folder = isinstance(source, sources.FolderSource)
-            if args.file and not is_folder:
-                raise ValueError("--file selects an item from a configured folder source")
-            if is_folder and (args.url or args.param):
-                raise ValueError("folder sources use --file")
-            if args.file:
-                payload = source.read_file(args.file)
-                origin = "configured local folder"
-            elif args.url or args.param or args.save and item["probe"]:
-                params = dict(parameter.split("=", 1) for parameter in args.param)
-                sample = source.fetch(url=args.url, params=params)
-                payload, origin = sample.payload, sample.host
-            elif args.save:
-                raise ValueError("specify a selected file or a bounded query when saving")
-            else:
-                payload = None
-                result = source.probe()
-                if (
-                    is_folder
-                    and source.discloses_names
-                    and result["status"] == "verified directory"
-                ):
-                    result["sample_names"] = source.list_names()
-            if payload is not None:
-                result = {
-                    "bytes": len(payload),
-                    "sha256": hashlib.sha256(payload).hexdigest(),
-                    "origin": origin,
-                }
-                if args.save:
-                    identifier = (
-                        args.file
-                        or args.url
-                        or ("custom API query" if args.param else item["example"])
-                    )
-                    # Query strings may carry signed keys. Preserve an explicit safe identifier.
-                    if args.url:
-                        from urllib.parse import urlsplit
-
-                        identifier = urlsplit(args.url).path
-                    result["bundle"] = str(
-                        save_sample(storage(), args.id, identifier, payload, origin)
-                    )
+        result = args.handler(args)
     except ModuleNotFoundError as exc:
         if (exc.name or "").startswith(PACKAGE_NAME):
             raise
-        parser.exit(2, f"{exc.name} is not installed; {FULL_EXTRA_HINT}\n")
-    except (sources.Pending, ValueError, OSError) as exc:
-        parser.exit(2, f"{exc}\n")
+        parser.exit(USAGE_ERROR, f"{exc.name} is not installed; {FULL_EXTRA_HINT}\n")
+    except (sources.Pending, ValueError, OSError, checks.LocalCheckFailed) as exc:
+        parser.exit(USAGE_ERROR, f"{exc}\n")
     print(json.dumps(result, indent=2))
-    return int(result.get("status") in {"failed", "pending"})
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    return int(result.get("status") in UNREADY_STATUSES)
