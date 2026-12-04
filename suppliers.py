@@ -16,11 +16,48 @@ class Pending(Exception):
     """Access or configuration required before a check can run."""
 
 
+def mp_api_key():
+    """Read MP_API_KEY from the environment, then this checkout's local .env.
+
+    Supports KEY=value and single/double quoted values; no interpolation.
+    The file is read on demand and its contents never enter error messages.
+    """
+    configured = os.environ.get("MP_API_KEY")
+    if configured:
+        return configured
+    path = ROOT / ".env"
+    if not path.is_file():
+        return None
+    import re
+
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        name, separator, value = line.strip().partition("=")
+        if not separator or name.strip() != "MP_API_KEY":
+            continue
+        value = value.strip()
+        if not value or value.startswith("#"):
+            return None
+        if value[0] in (chr(34), chr(39)):
+            match = re.fullmatch(r"([\"'])(.*?)\1\s*(?:#.*)?", value)
+            if not match:
+                raise ValueError("Invalid quoted MP_API_KEY in local .env")
+            value = match.group(2)
+        else:
+            value = value.split(" #", 1)[0].rstrip()
+        if any(character.isspace() for character in value):
+            raise ValueError("MP_API_KEY in local .env must not contain whitespace")
+        return value or None
+    return None
+
+
 def folder(source):
     setting = CATALOG[source]["setting"]
     location = os.environ.get(setting)
     if not location and source == "uploads":
-        location = "/workspace/shared/downloads"
+        location = (
+            str(Path(os.environ.get("MATERIALS_STORAGE_ROOT", ROOT / ".kitchen")) / "uploads")
+            if os.name == "nt" else "/workspace/shared/downloads"
+        )
     if not location:
         raise Pending(f"configure {setting}")
     path = Path(location).expanduser().resolve(strict=True)
@@ -55,9 +92,9 @@ def remote(source, *, url=None, params=None):
     headers = {"User-Agent": "materials-kitchen/0.1", "Accept": "*/*"}
     data = None
     if source == "mp":
-        token = os.environ.get("MP_API_KEY")
+        token = mp_api_key()
         if not token:
-            raise Pending("configure MP_API_KEY in environment settings")
+            raise Pending("configure MP_API_KEY in environment settings or the local .env")
         headers["X-API-KEY"] = token
     if source == "icsd":
         endpoint = os.environ.get("ICSD_API_URL")
@@ -92,7 +129,13 @@ def remote(source, *, url=None, params=None):
         if parsed.hostname not in {origin, *alternate_hosts.get(source, set())}:
             raise ValueError("URL host is outside this source's configured origins")
     if params:
-        params = dict(parse_qsl(parsed.query, keep_blank_values=True)) | params
+        defaults = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        # A real material search must not inherit the mp-149 readiness probe.
+        if source == "mp" and "material_ids" not in params and {
+            "formula", "chemsys", "elements"
+        }.intersection(params):
+            defaults.pop("material_ids", None)
+        params = defaults | params
         endpoint = urlunsplit(parsed._replace(query=""))
     # Requests follows redirects internally and can buffer redirect bodies. Handle
     # redirects as explicit configuration so response size and credentials stay scoped.
@@ -135,8 +178,16 @@ def validate(source, payload, content_type):
             raise ValueError("API returned no representative records or returned an error")
         if source == "icsd" and not isinstance(data, (dict, list)):
             raise ValueError("licensed API did not return JSON records")
-        if source == "mp" and data[0]["material_id"] != "mp-149":
-            raise ValueError("unexpected Materials Project record")
+        if source == "mp":
+            # Infrastructure validation checks the response schema. Preserve the
+            # returned ID; do not assert an unverified mapping to a requested ID.
+            if not isinstance(data, list) or not all(
+                isinstance(record, dict)
+                and isinstance(record.get("material_id"), str) and record["material_id"]
+                and isinstance(record.get("formula_pretty"), str) and record["formula_pretty"]
+                for record in data
+            ):
+                raise ValueError("invalid Materials Project metadata records")
     elif source == "cod":
         from ase.io import read
         from io import BytesIO

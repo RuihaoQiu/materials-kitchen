@@ -3,3 +3,8 @@
 .kitchen/
 __pycache__/
 *.pyc
+
+# Local credentials
+.env
+.env.*
+!.env.example

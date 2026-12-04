@@ -56,3 +56,28 @@ ASE and pymatgen cover structure I/O and conversion. Use spglib for symmetry and
 - `kitchen.py remote-inventory` runs a read-only command-path check over the same SSH route. Override remote names with `REMOTE_VASP_EXECUTABLE`, `REMOTE_CP2K_EXECUTABLE`, `REMOTE_LAMMPS_EXECUTABLE`, and `REMOTE_GPUMD_EXECUTABLE` when the installation uses custom paths.
 
 Record scientific assumptions and applicability when developing research workflows. Use the [AtomisticSkills reference](https://github.com/learningmatter-mit/AtomisticSkills) to evaluate optional tools case by case.
+
+## Local Materials Project credentials (Windows)
+
+Copy `.env.example` to `.env` beside `suppliers.py`, then fill `MP_API_KEY` locally.
+Environment variables take precedence over the local file. The MP adapter reads the file on each call; no app
+restart is needed. `.env` and `.env.*` are ignored by Git, except `.env.example`.
+Do not put credentials in commands, URLs, reports or commits. A value can be
+unquoted or single/double quoted; shell expansion and variable interpolation are
+not supported.
+
+For the local API-only environment prepared in this checkout, run from the repo:
+
+```powershell
+.\.kitchen\api-env\Scripts\python.exe -B kitchen.py source mp
+```
+
+This checks one existing record (`mp-149`); it does not run scientific calculations.
+The API-only environment is not the full scientific preparation environment.
+To create the API-only environment from a fresh clone, run `python setup_api.py`
+with Python 3.12. It reads package versions and hashes from `uv.lock`. The generated
+environment and dependency records stay under the ignored `.kitchen/` directory.
+
+Run offline checks with `.\.kitchen\api-env\Scripts\python.exe -B -m unittest discover -s tests -v`.
+Run bounded source checks with `.\.kitchen\api-env\Scripts\python.exe -B check_sources.py`.
+See [local source readiness](LOCAL-SOURCE-READINESS.md) for the dated results and limits.
