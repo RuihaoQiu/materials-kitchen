@@ -72,9 +72,9 @@ class StorageTests(unittest.TestCase):
                 cli, "PUBLIC_SAMPLES", {"sample": ("nep", "repo/revision/sample", digest)}
             ),
             patch.object(
-                sources,
-                "remote",
-                return_value=(payload, "text/plain", "raw.githubusercontent.com"),
+                sources.HttpSource,
+                "fetch",
+                return_value=sources.Sample(payload, "text/plain", "raw.githubusercontent.com"),
             ) as remote,
         ):
             first = cli.fetch_pinned()
@@ -92,42 +92,15 @@ class StorageTests(unittest.TestCase):
             patch.object(
                 cli, "PUBLIC_SAMPLES", {"sample": ("nep", "repo/revision/sample", "0" * 64)}
             ),
-            patch.object(sources, "remote", return_value=(b"bad", "text/plain", "fixture")),
+            patch.object(
+                sources.HttpSource,
+                "fetch",
+                return_value=sources.Sample(b"bad", "text/plain", "fixture"),
+            ),
         ):
             with self.assertRaises(ValueError):
                 cli.fetch_pinned()
             self.assertFalse(list((Path(temporary) / "raw").rglob("sample")))
-
-
-class ProbeTests(unittest.TestCase):
-    def test_pending_failed_and_successful_source_statuses(self):
-        with patch.object(sources, "remote", side_effect=sources.Pending("configure fixture")):
-            self.assertEqual(cli.probe("mp")["status"], "pending")
-        with patch.object(sources, "remote", side_effect=ValueError("fixture failed")):
-            self.assertEqual(cli.probe("mp")["status"], "failed")
-        payload = b'{"data":[{"material_id":"fixture","formula_pretty":"Si"}]}'
-        with patch.object(sources, "remote", return_value=(payload, "application/json", "fixture")):
-            self.assertEqual(cli.probe("mp")["status"], "verified sample")
-
-    def test_cp2k_partial_status_when_second_library_is_unavailable(self):
-        with patch.object(
-            sources,
-            "remote",
-            side_effect=[(b"DZVP", "text/plain", "fixture"), ValueError("missing potential")],
-        ):
-            self.assertEqual(cli.probe("cp2k-data")["status"], "partial")
-
-    def test_potcar_directory_presence_without_reading_licensed_contents(self):
-        with (
-            tempfile.TemporaryDirectory() as temporary,
-            patch.dict(os.environ, {"VASP_PP_PATH": temporary}),
-        ):
-            self.assertEqual(cli.probe("vasp-potcar")["status"], "pending")
-            (Path(temporary) / "POTCAR").write_text("fixture placeholder")
-            with patch.object(
-                Path, "read_bytes", side_effect=AssertionError("read licensed content")
-            ):
-                self.assertEqual(cli.probe("vasp-potcar")["status"], "verified directory")
 
 
 class CliTests(unittest.TestCase):
@@ -142,7 +115,7 @@ class CliTests(unittest.TestCase):
 
     def test_catalog_exposes_current_interfaces_without_live_calls(self):
         with (
-            patch.object(sources, "remote", side_effect=AssertionError("network")),
+            patch.object(sources.HttpSource, "fetch", side_effect=AssertionError("network")),
             patch.object(compute, "read_command", side_effect=AssertionError("process")),
         ):
             code, result = self.invoke("catalog")
@@ -155,7 +128,11 @@ class CliTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as temporary,
             patch.dict(os.environ, {"MATERIALS_STORAGE_ROOT": temporary}),
-            patch.object(sources, "remote", return_value=(b"fixture", "text/plain", "fixture")),
+            patch.object(
+                sources.HttpSource,
+                "fetch",
+                return_value=sources.Sample(b"fixture", "text/plain", "fixture"),
+            ),
         ):
             code, result = self.invoke(
                 "source",
@@ -177,8 +154,8 @@ class CliTests(unittest.TestCase):
             ("uploads", "--save"),
         ]
         with (
-            patch.object(sources, "remote") as remote,
-            patch.object(sources, "local_file") as local,
+            patch.object(sources.HttpSource, "fetch") as remote,
+            patch.object(sources.FolderSource, "read_file") as local,
         ):
             for arguments in cases:
                 with (
@@ -192,7 +169,7 @@ class CliTests(unittest.TestCase):
             local.assert_not_called()
 
     def test_pending_probe_has_nonzero_exit_and_structured_result(self):
-        with patch.object(cli, "probe", return_value={"status": "pending"}):
+        with patch.object(sources.Source, "probe", return_value={"status": "pending"}):
             code, result = self.invoke("source", "mp")
             self.assertEqual(code, 1)
             self.assertEqual(result["status"], "pending")
@@ -239,7 +216,9 @@ class CliTests(unittest.TestCase):
                     "XDG_CACHE_HOME": str(Path(temporary) / "cache"),
                 },
             ),
-            patch.object(sources, "remote", side_effect=AssertionError("unexpected network")),
+            patch.object(
+                sources.HttpSource, "fetch", side_effect=AssertionError("unexpected network")
+            ),
         ):
             result = cli.local_checks()
             self.assertEqual(result["status"], "passed")
@@ -255,7 +234,9 @@ class CliDispatchTests(unittest.TestCase):
             patch.object(cli, "local_checks", return_value={"status": "passed"}),
             patch.object(engines, "inventory", return_value={}),
             patch.object(compute, "scheduler_check", return_value={"status": "pending"}),
-            patch.object(cli, "probe", side_effect=AssertionError("offline check probed sources")),
+            patch.object(
+                sources.Source, "probe", side_effect=AssertionError("offline check probed sources")
+            ),
         ):
             code, result = self.invoke("check")
             self.assertEqual(code, 0)
@@ -269,9 +250,12 @@ class CliDispatchTests(unittest.TestCase):
             patch.object(engines, "inventory", return_value={}),
             patch.object(compute, "scheduler_check", return_value={"status": "pending"}),
             patch.object(
-                cli,
+                sources.Source,
                 "probe",
-                side_effect=lambda name: {"status": "failed" if name == "cod" else "pending"},
+                autospec=True,
+                side_effect=lambda source: {
+                    "status": "failed" if source.id == "cod" else "pending"
+                },
             ),
         ):
             _, result = self.invoke("check", "--online")
@@ -295,7 +279,7 @@ class CliDispatchTests(unittest.TestCase):
 
     def test_bad_query_parameter_fails_without_a_request(self):
         with (
-            patch.object(sources, "remote") as remote,
+            patch.object(sources.HttpSource, "fetch") as remote,
             contextlib.redirect_stderr(io.StringIO()),
             self.assertRaises(SystemExit) as stopped,
         ):

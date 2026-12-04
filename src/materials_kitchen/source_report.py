@@ -82,7 +82,8 @@ def main():
                 url = "https://raw.githubusercontent.com/" + cli.PUBLIC_SAMPLES["NEP-README.md"][1]
             elif source == "cp2k-data":
                 url = "https://raw.githubusercontent.com/" + cli.PUBLIC_SAMPLES["BASIS_MOLOPT"][1]
-            payload, ctype, origin = sources.remote(source, url=url)
+            sample = sources.get(source).fetch(url=url)
+            payload, origin = sample.payload, sample.host
             bundle = cli.save_sample(
                 cli.storage(),
                 source,
@@ -121,7 +122,7 @@ def main():
                     limits=["large dataset files not downloaded"],
                 )
             else:
-                sources.validate(source, payload, ctype)
+                sources.get(source).validate(sample)
                 result["status"] = "verified"
                 result["operation"] = {
                     "materials-cloud": "public archive metadata",
@@ -142,7 +143,8 @@ def main():
                         "https://raw.githubusercontent.com/"
                         + cli.PUBLIC_SAMPLES["GTH_POTENTIALS"][1]
                     )
-                    pp, pp_type, pp_origin = sources.remote("cp2k-data", url=pp_url)
+                    pp_sample = sources.get("cp2k-data").fetch(url=pp_url)
+                    pp, pp_origin = pp_sample.payload, pp_sample.host
                     if hashlib.sha256(pp).hexdigest() != cli.PUBLIC_SAMPLES["GTH_POTENTIALS"][2]:
                         raise ValueError("Pinned pseudopotential checksum mismatch")
                     pp_bundle = cli.save_sample(
@@ -176,7 +178,8 @@ def main():
             note(source, result)
     try:
         index_url = "https://aflow.org/prototype-encyclopedia/"
-        index_payload, index_type, index_host = sources.remote("aflow", url=index_url)
+        index = sources.get("aflow").fetch(url=index_url)
+        index_payload, index_host = index.payload, index.host
         if b"prototype" not in index_payload.lower():
             raise ValueError("Prototype index marker missing")
         index_bundle = cli.save_sample(
@@ -196,7 +199,7 @@ def main():
     except (ValueError, OSError) as exc:
         note("aflow-prototypes", {"status": "incomplete", "error": str(exc)})
     for source in ("icsd", "vasp-potcar", "group", "local-reference", "uploads"):
-        note(source, cli.probe(source))
+        note(source, sources.get(source).probe())
     note(
         "cp2k-compute-library",
         {
