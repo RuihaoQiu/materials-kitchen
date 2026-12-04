@@ -3,13 +3,13 @@
 import hashlib
 import importlib.util
 import json
-import os
 import re
 import shutil
 
+from materials_kitchen import config
 from materials_kitchen.paths import DATA_DIR
 
-BACKENDS = json.loads((DATA_DIR / "backends.json").read_text())
+BACKENDS = json.loads((DATA_DIR / "backends.json").read_text(encoding="utf-8"))
 
 INPUTS = {
     "vasp": (
@@ -45,7 +45,7 @@ def prepare(engine, atoms, output, *, source=None):
     filename, format_name, template, content = INPUTS[engine]
     output.mkdir(parents=True, exist_ok=False)
     write(output / filename, atoms, format=format_name)
-    (output / template).write_text(content)
+    (output / template).write_text(content, encoding="utf-8")
     record = {
         "engine": engine,
         "format": format_name,
@@ -104,7 +104,7 @@ def inventory():
     for name, item in BACKENDS.items():
         if "command" in item:
             setting = item["setting"]
-            executable = shutil.which(os.environ.get(setting, item["command"]))
+            executable = shutil.which(config.setting(setting) or item["command"])
             results[name] = {
                 "status": "visible" if executable else "awaiting engine installation/access",
                 "executable": executable,

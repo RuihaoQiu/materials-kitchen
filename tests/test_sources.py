@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-from materials_kitchen import sources
+from materials_kitchen import config, sources
 
 
 class CredentialTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class CredentialTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         for context in (
-            patch.object(sources, "PROJECT_ROOT", self.root),
+            patch.object(config, "PROJECT_ROOT", self.root),
             patch.dict(os.environ, {}, clear=True),
         ):
             context.start()

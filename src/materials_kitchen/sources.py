@@ -1,15 +1,17 @@
 """Bounded, read-only access to the source catalog."""
 
 import json
-import os
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 import requests
 
-from materials_kitchen.paths import DATA_DIR, PROJECT_ROOT
+from materials_kitchen import config
+from materials_kitchen.paths import DATA_DIR
 
-CATALOG = {item["id"]: item for item in json.loads((DATA_DIR / "sources.json").read_text())}
+CATALOG = {
+    item["id"]: item for item in json.loads((DATA_DIR / "sources.json").read_text(encoding="utf-8"))
+}
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -18,51 +20,19 @@ class Pending(Exception):
 
 
 def mp_api_key():
-    """Read MP_API_KEY from the environment, then this checkout's local .env.
-
-    Supports KEY=value and single/double quoted values; no interpolation.
-    The file is read on demand and its contents never enter error messages.
-    """
-    configured = os.environ.get("MP_API_KEY")
-    if configured:
-        return configured
-    path = PROJECT_ROOT / ".env"
-    if not path.is_file():
-        return None
-    import re
-
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        name, separator, value = line.strip().partition("=")
-        if not separator or name.strip() != "MP_API_KEY":
-            continue
-        value = value.strip()
-        if not value or value.startswith("#"):
-            return None
-        if value[0] in (chr(34), chr(39)):
-            match = re.fullmatch(r"([\"'])(.*?)\1\s*(?:#.*)?", value)
-            if not match:
-                raise ValueError("Invalid quoted MP_API_KEY in local .env")
-            value = match.group(2)
-        else:
-            value = value.split(" #", 1)[0].rstrip()
-        if any(character.isspace() for character in value):
-            raise ValueError("MP_API_KEY in local .env must not contain whitespace")
-        return value or None
-    return None
+    """Read MP_API_KEY from the environment or local .env; its value never enters errors."""
+    key = config.setting("MP_API_KEY")
+    # A key with whitespace would be echoed by requests' invalid-header error.
+    if key and any(character.isspace() for character in key):
+        raise ValueError("MP_API_KEY must not contain whitespace")
+    return key
 
 
 def folder(source):
     setting = CATALOG[source]["setting"]
-    location = os.environ.get(setting)
+    location = config.setting(setting)
     if not location and source == "uploads":
-        location = (
-            str(
-                Path(os.environ.get("MATERIALS_STORAGE_ROOT", PROJECT_ROOT / ".kitchen"))
-                / "uploads"
-            )
-            if os.name == "nt"
-            else "/workspace/shared/downloads"
-        )
+        location = str(config.default_upload_dir())
     if not location:
         raise Pending(f"configure {setting}")
     path = Path(location).expanduser().resolve(strict=True)
@@ -102,8 +72,8 @@ def remote(source, *, url=None, params=None):
             raise Pending("configure MP_API_KEY in environment settings or the local .env")
         headers["X-API-KEY"] = token
     if source == "icsd":
-        endpoint = os.environ.get("ICSD_API_URL")
-        token = os.environ.get("ICSD_API_TOKEN")
+        endpoint = config.setting("ICSD_API_URL")
+        token = config.setting("ICSD_API_TOKEN")
         if not endpoint:
             raise Pending("configure licensed ICSD_API_URL and provider authentication")
         if not token:

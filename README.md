@@ -74,9 +74,9 @@ Fill the value locally and save:
 MP_API_KEY=
 ```
 
-The MP adapter checks `MP_API_KEY` in the process environment first, then reads `.env` in the repository root. No restart is needed for local file changes. Single/double quoted values and trailing comments are supported; shell expansion and variable interpolation are not.
+Every setting (including `MP_API_KEY`) is read from the process environment first, then from `.env` in the repository root. Values from `.env` are not exported to child processes. No restart is needed for local file changes. Single/double quoted values and trailing comments are supported; shell expansion and variable interpolation are not.
 
-Only the MP key has this `.env` fallback. Configure the other settings below as environment variables. `.env` and `.env.*` are ignored by Git, except the empty `.env.example` template. Keep credentials out of URLs, command arguments, reports, and commits.
+`.env` and `.env.*` are ignored by Git, except the empty `.env.example` template. Keep credentials out of URLs, command arguments, reports, and commits.
 
 For Cloud use, configure the key through the environment's secret settings and permit the intended API destination, `api.materialsproject.org`. Credentials and local files are not synchronized by cloning the repository.
 
@@ -232,12 +232,12 @@ The default artifact root, `.kitchen/`, is ignored by Git. Original response bun
 | `tasks/` | Task-specific goals, constraints, plans, decisions and artifacts |
 | `cache/` | Disposable tooling cache |
 | `provenance/` | Additional connection reports and evidence |
-| `uploads/` | Default Windows upload folder, created when needed |
+| `uploads/` | Default upload folder (create it before use) |
 
-Windows uploads default to `.kitchen/uploads` under the configured storage root; Linux retains `/workspace/shared/downloads`. Set `MATERIALS_UPLOAD_DIR` explicitly on other machines or when using a different layout. The folder must exist. For example, on Windows:
+Uploads default to `uploads/` under the storage root on every OS; set `MATERIALS_UPLOAD_DIR` to use another folder. The folder must exist:
 
-```powershell
-New-Item -ItemType Directory -Force .kitchen\uploads | Out-Null
+```sh
+mkdir -p .kitchen/uploads
 uv run mk source uploads
 ```
 

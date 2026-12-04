@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from materials_kitchen import cli, source_report, sources
+from materials_kitchen import cli, config, source_report, sources
 
 CIF = b"data_fixture\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cell_angle_alpha 90\n_cell_angle_beta 90\n_cell_angle_gamma 90\n_space_group_name_H-M_alt 'P 1'\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nSi1 Si 0 0 0\n"
 
@@ -66,8 +66,8 @@ class SourceReportTests(unittest.TestCase):
                 return payload, "text/plain", "fixture.test"
 
             if previous:
-                path = root / ".kitchen/provenance/mp-access-check.json"
-                path.parent.mkdir(parents=True)
+                path = storage / "provenance/mp-access-check.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(
                     "not JSON"
                     if malformed_previous
@@ -77,7 +77,7 @@ class SourceReportTests(unittest.TestCase):
                 )
             find_spec = importlib.util.find_spec
             with (
-                patch.object(source_report, "ROOT", root),
+                patch.object(config, "storage_root", return_value=storage),
                 patch.object(cli, "storage", return_value=storage),
                 patch.object(cli, "PUBLIC_SAMPLES", pins),
                 patch.object(sources, "remote", side_effect=remote),
@@ -96,7 +96,7 @@ class SourceReportTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(source_report.main(), 0)
-            report = json.loads((root / ".kitchen/provenance/source-connections.json").read_text())
+            report = json.loads((storage / "provenance/source-connections.json").read_text())
             self.assertNotIn("mp", seen)
             self.assertNotIn("nomad", seen)
             self.assertNotIn("aflow", seen[:-1])

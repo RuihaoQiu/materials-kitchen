@@ -3,20 +3,21 @@
 import hashlib
 import importlib.util
 import json
+import platform
 from datetime import UTC, datetime
 
-from materials_kitchen import cli, sources
-from materials_kitchen.paths import PROJECT_ROOT as ROOT
+from materials_kitchen import cli, config, sources
 
 
 def main():
     report = {
         "checked_at": datetime.now(UTC).isoformat(),
-        "location": "local Windows checkout",
+        "location": f"local {platform.system()} checkout",
         "scope": "source infrastructure only; no material search, model execution, or scientific workloads",
         "sources": {},
     }
-    path = ROOT / ".kitchen/provenance/source-connections.json"
+    provenance = config.storage_root() / "provenance"
+    path = provenance / "source-connections.json"
 
     def save():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -28,14 +29,10 @@ def main():
         print(json.dumps({"source": source, **result}), flush=True)
 
     for source in ("mp", "nomad", "aflow"):
-        saved = (
-            ROOT
-            / ".kitchen/provenance"
-            / ({"mp": "mp", "nomad": "nomad", "aflow": "aflow"}[source] + "-access-check.json")
-        )
+        saved = provenance / f"{source}-access-check.json"
         if saved.exists():
             try:
-                previous = json.loads(saved.read_text())
+                previous = json.loads(saved.read_text(encoding="utf-8"))
                 if not isinstance(previous, dict):
                     raise ValueError("expected a report object")
             except (OSError, ValueError) as exc:
