@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import requests
-from test_source_transport import response
+from fakes import fake_response as response
 
 from materials_kitchen import config, models
 

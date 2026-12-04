@@ -75,7 +75,7 @@ def fetch_pinned():
         if target.exists():
             payload = target.read_bytes()
         else:
-            payload, _, _ = sources.remote(source, url=url)
+            payload = sources.get(source).fetch(url=url).payload
         if hashlib.sha256(payload).hexdigest() != expected:
             raise ValueError(f"checksum mismatch for {filename}")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -133,61 +133,6 @@ def init_task(root, task):
     for name in ("plan", "decisions", "report"):
         (folder / f"{name}.md").write_text(f"# {name.title()}\n")
     return folder
-
-
-def probe(source):
-    item = sources.CATALOG[source]
-    try:
-        if item["kind"] == "folder":
-            entries = sources.list_local(source)
-            if source == "vasp-potcar":
-                root = sources.folder(source)
-                present = (
-                    any(
-                        p.is_file() and p.resolve().is_relative_to(root)
-                        for p in root.glob("*/POTCAR*")
-                    )
-                    or (root / "POTCAR").is_file()
-                )
-                if not present:
-                    return {
-                        "status": "pending",
-                        "evidence": "directory readable; no standard POTCAR layout found",
-                    }
-            return {
-                "status": "verified directory",
-                "evidence": f"listed {len(entries)} entries (capped at 10)",
-            }
-        payload, content_type, host = sources.remote(source)
-        sources.validate(source, payload, content_type)
-        result = {
-            "status": "verified sample",
-            "evidence": f"{host}, {len(payload)} bytes",
-            "sha256": hashlib.sha256(payload).hexdigest(),
-        }
-        if source == "cp2k-data":
-            try:
-                potential_url = (
-                    "https://raw.githubusercontent.com/cp2k/cp2k/master/data/GTH_POTENTIALS"
-                )
-                potentials, _, _ = sources.remote(source, url=potential_url)
-                if b"GTH-PBE" not in potentials:
-                    raise ValueError("expected GTH-PBE entries")
-                result["evidence"] += "; upstream GTH_POTENTIALS also checked"
-                result["potential_sha256"] = hashlib.sha256(potentials).hexdigest()
-            except (ValueError, OSError) as exc:
-                result["status"] = "partial"
-                result["evidence"] += f"; potential check: {exc}"
-        return result
-    except sources.Pending as exc:
-        return {"status": "pending", "evidence": str(exc)}
-    except (ValueError, OSError, KeyError, IndexError, TypeError) as exc:
-        detail = (
-            str(exc)
-            if type(exc) in (ValueError, FileNotFoundError, PermissionError)
-            else type(exc).__name__
-        )
-        return {"status": "failed", "evidence": detail}
 
 
 def local_checks():
@@ -382,33 +327,38 @@ def main():
             if args.online:
                 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
                     result["sources"] = dict(
-                        zip(sources.CATALOG, executor.map(probe, sources.CATALOG), strict=True)
+                        zip(
+                            sources.CATALOG,
+                            executor.map(lambda name: sources.get(name).probe(), sources.CATALOG),
+                            strict=True,
+                        )
                     )
         else:
             item = sources.CATALOG[args.id]
-            if args.file and item["kind"] != "folder":
+            source = sources.get(args.id)
+            is_folder = isinstance(source, sources.FolderSource)
+            if args.file and not is_folder:
                 raise ValueError("--file selects an item from a configured folder source")
-            if item["kind"] == "folder" and (args.url or args.param):
+            if is_folder and (args.url or args.param):
                 raise ValueError("folder sources use --file")
-            if args.id == "vasp-potcar" and args.file:
-                raise ValueError("licensed VASP files are presence-checked only")
             if args.file:
-                payload = sources.local_file(args.id, args.file)
+                payload = source.read_file(args.file)
                 origin = "configured local folder"
             elif args.url or args.param or args.save and item["probe"]:
                 params = dict(parameter.split("=", 1) for parameter in args.param)
-                payload, _, origin = sources.remote(args.id, url=args.url, params=params)
+                sample = source.fetch(url=args.url, params=params)
+                payload, origin = sample.payload, sample.host
             elif args.save:
                 raise ValueError("specify a selected file or a bounded query when saving")
             else:
                 payload = None
-                result = probe(args.id)
+                result = source.probe()
                 if (
-                    item["kind"] == "folder"
+                    is_folder
+                    and source.discloses_names
                     and result["status"] == "verified directory"
-                    and args.id != "vasp-potcar"
                 ):
-                    result["sample_names"] = sources.list_local(args.id)
+                    result["sample_names"] = source.list_names()
             if payload is not None:
                 result = {
                     "bytes": len(payload),

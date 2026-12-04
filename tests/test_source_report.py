@@ -19,8 +19,12 @@ CIF = b"data_fixture\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n_cel
 class SourceReportTests(unittest.TestCase):
     def test_import_does_not_start_checks_or_write_reports(self):
         with (
-            patch.object(sources, "remote", side_effect=AssertionError("import made a request")),
-            patch.object(cli, "probe", side_effect=AssertionError("import checked access")),
+            patch.object(
+                sources.HttpSource, "fetch", side_effect=AssertionError("import made a request")
+            ),
+            patch.object(
+                sources.Source, "probe", side_effect=AssertionError("import checked access")
+            ),
             patch.object(Path, "write_text", side_effect=AssertionError("import wrote a report")),
         ):
             reloaded = importlib.reload(source_report)
@@ -47,7 +51,8 @@ class SourceReportTests(unittest.TestCase):
             }
             seen = []
 
-            def remote(source, *, url=None):
+            def remote(self, *, url=None, params=None):
+                source = self.id
                 seen.append(source)
                 if source == fail_source:
                     raise ValueError("fixture source unavailable")
@@ -63,7 +68,7 @@ class SourceReportTests(unittest.TestCase):
                 if source in ("nep", "cp2k-data"):
                     name = url.rsplit("/", 1)[-1]
                     payload = samples[name]
-                return payload, "text/plain", "fixture.test"
+                return sources.Sample(payload, "text/plain", "fixture.test")
 
             if previous:
                 path = storage / "provenance/mp-access-check.json"
@@ -80,9 +85,9 @@ class SourceReportTests(unittest.TestCase):
                 patch.object(config, "storage_root", return_value=storage),
                 patch.object(cli, "storage", return_value=storage),
                 patch.object(cli, "PUBLIC_SAMPLES", pins),
-                patch.object(sources, "remote", side_effect=remote),
+                patch.object(sources.HttpSource, "fetch", autospec=True, side_effect=remote),
                 patch.object(
-                    cli,
+                    sources.Source,
                     "probe",
                     return_value={"status": "pending", "evidence": "fixture access missing"},
                 ),
