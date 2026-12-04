@@ -6,7 +6,7 @@ import json
 import platform
 from datetime import UTC, datetime
 
-from materials_kitchen import cli, config, sources
+from materials_kitchen import config, pinned, sources, storage
 
 
 def main():
@@ -79,13 +79,13 @@ def main():
             if source == "mptrj":
                 url = "https://api.figshare.com/v2/articles/23713842"
             elif source == "nep":
-                url = "https://raw.githubusercontent.com/" + cli.PUBLIC_SAMPLES["NEP-README.md"][1]
+                url = pinned.PINNED_FILES["NEP-README.md"].url
             elif source == "cp2k-data":
-                url = "https://raw.githubusercontent.com/" + cli.PUBLIC_SAMPLES["BASIS_MOLOPT"][1]
+                url = pinned.PINNED_FILES["BASIS_MOLOPT"].url
             sample = sources.get(source).fetch(url=url)
             payload, origin = sample.payload, sample.host
-            bundle = cli.save_sample(
-                cli.storage(),
+            bundle = storage.save_sample(
+                storage.ensure_layout(),
                 source,
                 "connection-check:" + (url or item["example"]),
                 payload,
@@ -135,20 +135,20 @@ def main():
                 }[source]
                 if source in ("nep", "cp2k-data"):
                     filename = "NEP-README.md" if source == "nep" else "BASIS_MOLOPT"
-                    if hashlib.sha256(payload).hexdigest() != cli.PUBLIC_SAMPLES[filename][2]:
+                    if hashlib.sha256(payload).hexdigest() != pinned.PINNED_FILES[filename].sha256:
                         raise ValueError("Pinned-file checksum mismatch")
                     result["pinned_checksum_verified"] = True
                 if source == "cp2k-data":
-                    pp_url = (
-                        "https://raw.githubusercontent.com/"
-                        + cli.PUBLIC_SAMPLES["GTH_POTENTIALS"][1]
-                    )
+                    pp_url = pinned.PINNED_FILES["GTH_POTENTIALS"].url
                     pp_sample = sources.get("cp2k-data").fetch(url=pp_url)
                     pp, pp_origin = pp_sample.payload, pp_sample.host
-                    if hashlib.sha256(pp).hexdigest() != cli.PUBLIC_SAMPLES["GTH_POTENTIALS"][2]:
+                    if (
+                        hashlib.sha256(pp).hexdigest()
+                        != pinned.PINNED_FILES["GTH_POTENTIALS"].sha256
+                    ):
                         raise ValueError("Pinned pseudopotential checksum mismatch")
-                    pp_bundle = cli.save_sample(
-                        cli.storage(), "cp2k-data", "pinned:GTH_POTENTIALS", pp, pp_origin
+                    pp_bundle = storage.save_sample(
+                        storage.ensure_layout(), "cp2k-data", "pinned:GTH_POTENTIALS", pp, pp_origin
                     )
                     result["pseudopotentials"] = {
                         "status": "verified",
@@ -182,8 +182,12 @@ def main():
         index_payload, index_host = index.payload, index.host
         if b"prototype" not in index_payload.lower():
             raise ValueError("Prototype index marker missing")
-        index_bundle = cli.save_sample(
-            cli.storage(), "aflow", "prototype-encyclopedia-index", index_payload, index_host
+        index_bundle = storage.save_sample(
+            storage.ensure_layout(),
+            "aflow",
+            "prototype-encyclopedia-index",
+            index_payload,
+            index_host,
         )
         note(
             "aflow-prototypes",
