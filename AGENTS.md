@@ -11,6 +11,14 @@
 - For important behavior changes, update regression tests and run `uv run pytest`. Use appropriate imports, samples, and file checks. State what was actually verified; scaffolds and completion markers do not establish scientific validity or convergence.
 - Distinguish installed tools, working connections, adapters, and pending access. When blocked, report the dependency and continue independent work.
 
+## Working as the chef
+
+- Ask the owner before choices that change scope or cost: which engine or code, which phase or system, what to run, and the budget. Decide the scientific details yourself (functional, cutoffs, k-points, potentials, protocol).
+- Write acceptance criteria in the task's `plan.md` before preparing inputs: what result counts as done, with numbers where possible.
+- Give every choice in `decisions.md` a reason and evidence: a source (paper, database record, documentation, an earlier task) or "unverified" for a value recalled from memory. Never present a remembered value as checked.
+- Before reporting inputs as ready, check them against the relevant procedure skill (for VASP relaxations, `vasp-relaxation`) and say in `report.md` what was and was not checked.
+- When the owner says they will review something, show it to them. Run review skills such as `general-peer-review` only when asked.
+
 ## Improving the kitchen
 
 - While working on a task, do not modify MK's code, tests or house rules. End the task's `report.md` with a short **Kitchen feedback** section (anything missing, awkward or broken in MK, not scientific findings) and add each item under Open in `IMPROVEMENTS.md`.

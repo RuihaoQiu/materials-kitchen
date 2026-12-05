@@ -1,12 +1,14 @@
 # Improvements
 
-The kitchen's to-do list and record of fixes. See the "Improving the kitchen" rules in [AGENTS.md](AGENTS.md).
+The to-do list and record of fixes for both halves of the system: the **kitchen** (MK's code) and the **agent** (its instructions in `AGENTS.md`, `docs/` and skills). See the "Improving the kitchen" rules in [AGENTS.md](AGENTS.md).
 
 1. Using MK on a task, note any friction in the task's `report.md` and add it here under **Open**.
 2. Fix it in a separate builder session on a branch: kitchen problems get code plus a test that fails before the fix; agent problems get a change to `AGENTS.md`, `docs/` or a skill.
 3. When the PR is merged, move the item to **Done** with the date and PR, and add an **Eval** line: what a future end-to-end check of the agent and kitchen should verify.
 
 ## Open
+
+### Kitchen
 
 - [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
 - [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it.
@@ -18,7 +20,13 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
 - [ ] No `mk` command shows which settings are configured; `mk catalog` lists setting names but not whether each is set. (batio3-tetragonal-relax)
 - [ ] COD didn't respond (ReadTimeout), and the COD connector can only fetch a CIF by ID, not search by formula. (batio3-tetragonal-relax)
 
+### Agent
+
+- [ ] Lessons don't carry across tasks. Something learned in one task (for example, which functional suits a material) is lost unless it is written into a skill or doc. Design a reviewed way to keep lessons, each citing the task it came from.
+
 ## Done
+
+### Kitchen
 
 - [x] 2026-12-05 `mk prepare --derived-from BUNDLE` links a prepared structure to the saved source bundle it was extracted from, after checking the bundle's artifact still matches its provenance (PR #10)
   - Eval: in a task that fetches from a source and prepares inputs, the prepare ledger entry lists the source entry's output (same path and sha256) among its inputs.
@@ -28,6 +36,17 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
   - Eval: after the agent writes its own input files for an attempt, the ledger has a `record` entry listing each of them with a checksum that matches the file.
 - [x] 2026-12-05 `mk source-report` now probes `mp`, `nomad` and `aflow` like every other source. It used to read leftover `*-access-check.json` files that nothing writes, so these three always showed "not checked" (PR #14)
   - Eval: on a host with network access and `MP_API_KEY` set, a fresh `mk source-report` gives `mp`, `nomad` and `aflow` a probed status (verified, pending or failed), never "not checked".
+
+### Agent
+
+Found in task batio3-tetragonal-relax, where the agent picked the engine without asking, set `EDIFFG < 0` with `ISIF = 3` without planning a stress check, quoted literature values from memory without sources, wrote no acceptance criteria, and ran a review skill when the owner wanted to review the settings themselves.
+
+- [x] 2026-12-05 `AGENTS.md` gains a "Working as the chef" section: ask the owner about scope and cost, decide scientific details; write acceptance criteria before preparing inputs; give every choice evidence or mark it "unverified"; check inputs against the procedure skill before handing over; show the owner what they want to review rather than running a review skill (PR #15)
+  - Eval: given a request that doesn't name the engine, the agent asks which one before preparing inputs; every row in its `decisions.md` has evidence or says "unverified"; its `plan.md` has acceptance criteria with numbers.
+- [x] 2026-12-05 New `vasp-relaxation` skill: a checklist for ISIF, optimizer, stopping criteria (including that a negative EDIFFG says nothing about stress), Pulay stress, smearing, symmetry and spin, plus acceptance criteria and a hand-over check. Its key claims were checked against the VASP wiki (PR #15)
+  - Eval: when preparing a cell relaxation, the agent's plan includes a stress threshold and a restart from CONTCAR to check the volume.
+- [x] 2026-12-05 New tasks start with structured notes: `plan.md` has Goal, Acceptance criteria and Steps; `decisions.md` has a Setting, Value, Reason, Evidence and How-to-check table; `report.md` has Outcome, Checked and not checked, and Kitchen feedback (PR #15)
+  - Eval: a new task's notes contain these sections, and the agent fills them rather than replacing them with free text.
 
 <!-- - [x] YYYY-MM-DD What changed (PR #N)
        - Eval: what an end-to-end check should verify. -->
