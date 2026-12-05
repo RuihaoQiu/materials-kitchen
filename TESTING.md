@@ -25,7 +25,8 @@ The test and lint tools live in the `dev` dependency group of the committed lock
 | Model metadata | Metadata-only routes, explicit selection, pinned tree traversal, pagination, immutable-cache integrity, mutable refresh, rate limits, LFS-size caveats, saved plans without weights |
 | Storage and provenance | Layout, unique original bundles, timestamps/checksums, task-name validation, overwrite protection, pinned-sample cache validation |
 | Preparation adapters | VASP/CP2K/LAMMPS/GPUMD fixture round-trips, geometry and provenance, protected destinations, no engine process |
-| Output inspection | Positive/negative completion markers, prefix truncation, NEP text headers, explicit limits on convergence claims |
+| Output inspection | Positive/negative completion markers, including a marker at the end of a 4 MB output, NEP text headers, explicit limits on convergence claims |
+| Skills | Every shell command in the `vasp-outcar` skill runs as written on ASE's real OUTCAR test file and finds the same values ASE reads (skipped without bash) |
 | Compute adapters | Visibility-only inventory, SSH batch/host verification, command validation, read-only Slurm queries, bounded command output and failures, mock resource reservations/refunds |
 | CLI | Real subprocess file preparation/inspection, catalog/task creation, option propagation, invalid modes/parameters, pending/error statuses, offline vs explicitly requested mocked online checks |
 | Source reports | Import without side effects, all catalog entries represented, missing/corrupt previous evidence, independent-source failure recovery, pinned library checks, missing parser disclosure |

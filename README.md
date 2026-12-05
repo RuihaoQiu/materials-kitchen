@@ -103,7 +103,7 @@ uv run mk inspect-nep nep.txt
 uv run mk fetch-pinned                                      # pinned CP2K basis/potentials, NEP listing
 ```
 
-Scaffolds need scientific settings and compatible libraries before use. A completion marker does not establish convergence or valid results.
+Scaffolds need scientific settings and compatible libraries before use. `inspect-output` reads the whole output, however large, and reports whether the engine's completion marker appears; a completion marker does not establish convergence or valid results. To read the facts in a VASP OUTCAR, the agent searches it with `grep` using the `vasp-outcar` skill.
 
 ## Remote engines
 
@@ -173,7 +173,8 @@ Known gaps and finished fixes are tracked in [IMPROVEMENTS.md](IMPROVEMENTS.md);
 
 [AGENTS.md](AGENTS.md) holds the working rules for coding agents: source-first retrieval, provenance, the preparation-only stopping point and the remote-only model policy. Codex reads it directly; Claude Code reads it through [CLAUDE.md](CLAUDE.md). Open the repository folder itself as the agent's project so the instructions load.
 
-Two local skills need no MCP server or engine. Codex finds them in `.agents/skills/`, Claude Code through the `.claude/skills` link:
+Three local skills need no MCP server or engine. Codex finds them in `.agents/skills/`, Claude Code through the `.claude/skills` link:
 
 - [`general-property-units`](.agents/skills/general-property-units/SKILL.md) checks and converts energy, force, stress and pressure units.
 - [`general-peer-review`](.agents/skills/general-peer-review/SKILL.md) reviews a research plan, simulation protocol or results report.
+- [`vasp-outcar`](.agents/skills/vasp-outcar/SKILL.md) finds the facts in a VASP OUTCAR with `grep`, `tail` and `awk`, on the server where it lives. Its commands are tested against a real OUTCAR.

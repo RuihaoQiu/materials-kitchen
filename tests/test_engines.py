@@ -13,8 +13,7 @@ from materials_kitchen import compute, engines
 from materials_kitchen.paths import FIXTURES_DIR
 
 ORIGIN = {"sha256": "fixture", "record_id": "sample"}
-INSPECTION_LIMIT_CHARS = 2 * 1024 * 1024
-VASP_MARKER = "General timing and accounting informations"
+LARGE_OUTPUT_LINES = 300_000  # about 4 MB, past the 2 MiB prefix that used to be read
 
 
 @pytest.fixture(scope="module")
@@ -80,7 +79,7 @@ def test_existing_scaffold_is_never_overwritten(engine: str, atoms, tmp_path: Pa
 @pytest.mark.parametrize("engine", engines.INPUTS)
 def test_fixture_markers_never_claim_convergence(engine: str) -> None:
     result = engines.inspect_output(engine, FIXTURES_DIR / f"{engine}.out")
-    assert not result["prefix_truncated"] and "converged" not in result
+    assert "converged" not in result
     if engine == "gpumd":
         assert result["numeric_rows"] == 2 and "do not establish" in result["completion"]
     else:
@@ -93,11 +92,11 @@ def test_missing_marker_is_not_success(tmp_path: Path) -> None:
     assert not engines.inspect_output("vasp", path)["completion_marker_seen"]
 
 
-def test_marker_beyond_inspected_prefix_is_not_success(tmp_path: Path) -> None:
+@pytest.mark.parametrize("engine", ["vasp", "cp2k", "lammps"])
+def test_marker_at_the_end_of_a_large_output_is_seen(engine: str, tmp_path: Path) -> None:
     path = tmp_path / "output"
-    path.write_text("x" * INSPECTION_LIMIT_CHARS + VASP_MARKER)
-    result = engines.inspect_output("vasp", path)
-    assert result["prefix_truncated"] and not result["completion_marker_seen"]
+    path.write_text("padding line\n" * LARGE_OUTPUT_LINES + engines.COMPLETION_MARKERS[engine])
+    assert engines.inspect_output(engine, path)["completion_marker_seen"]
 
 
 @pytest.mark.parametrize(("header", "species"), [("nep4 2 Si O\n", 2), ("nep3_zbl 1 Si\n", 1)])
