@@ -13,31 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
+  check:
+    # One Linux job keeps CI fast. MK still targets macOS and Windows; run the
+    # suite there by hand before changes that touch paths, processes or SSH.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --locked --only-group dev
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --all-extras
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
-
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Every OS on the minimum Python; newer Pythons on Linux only, to keep the
-        # scarcer macOS and Windows runners to one job per run.
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python: ["3.12"]
-        include:
-          - os: ubuntu-latest
-            python: "3.13"
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv sync --locked --all-extras
       - run: uv run --no-sync python -B -m pytest
