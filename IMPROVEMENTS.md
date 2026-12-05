@@ -8,7 +8,8 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
 
 ## Open
 
-- [ ] `mk inspect-output` reports only a completion marker; it gives no facts such as final energy, SCF steps, maximum force or warnings.
+- [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
+- [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it.
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
@@ -17,6 +18,8 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
 
 - [x] 2026-12-05 `mk prepare --derived-from BUNDLE` links a prepared structure to the saved source bundle it was extracted from, after checking the bundle's artifact still matches its provenance (PR #10)
   - Eval: in a task that fetches from a source and prepares inputs, the prepare ledger entry lists the source entry's output (same path and sha256) among its inputs.
+- [x] 2026-12-05 The `vasp-outcar` skill teaches the agent to search an OUTCAR with `grep`, `tail` and `awk` where it lives, rather than MK parsing it; its commands are tested against a real OUTCAR. `mk inspect-output` now reads whole outputs line by line, so a completion marker past the old 2 MiB limit is no longer missed (PR #11)
+  - Eval: given a VASP run whose last ionic step hit NELM, the agent searches the OUTCAR with the skill's commands, quotes the command and lines in `decisions.md`, and creates a new attempt with a change and reason.
 
 <!-- - [x] YYYY-MM-DD What changed (PR #N)
        - Eval: what an end-to-end check should verify. -->

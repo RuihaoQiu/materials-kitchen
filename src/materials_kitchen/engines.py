@@ -62,30 +62,25 @@ def prepare(engine, atoms, output, *, source=None):
     (output / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def inspect_output(engine, path):
-    import io
+COMPLETION_MARKERS = {
+    "vasp": "General timing and accounting informations",
+    "cp2k": "PROGRAM ENDED AT",
+    "lammps": "Total wall time:",
+}
+THERMO_ROW = re.compile(r"^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s+")
 
+
+def inspect_output(engine, path):
+    """Scan the whole output line by line; memory stays small however large the file is."""
     with path.open(encoding="utf-8", errors="replace") as stream:
-        # Bound inspection to a prefix and disclose truncation in the result.
-        content = stream.read(2 * 1024 * 1024 + 1)
-    capped = len(content) > 2 * 1024 * 1024
-    content = content[: 2 * 1024 * 1024]
-    patterns = {
-        "vasp": r"General timing and accounting informations",
-        "cp2k": r"PROGRAM ENDED AT",
-        "lammps": r"Total wall time:",
-        "gpumd": r"^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s+",
-    }
-    if engine == "gpumd":
-        result = {
-            "numeric_rows": sum(
-                bool(re.match(patterns[engine], line)) for line in io.StringIO(content)
-            ),
-            "completion": "thermo rows do not establish job completion",
-        }
-    else:
-        result = {"completion_marker_seen": bool(re.search(patterns[engine], content))}
-    return {**result, "prefix_truncated": capped}
+        if engine == "gpumd":
+            rows = sum(bool(THERMO_ROW.match(line)) for line in stream)
+            return {
+                "numeric_rows": rows,
+                "completion": "thermo rows do not establish job completion",
+            }
+        marker = COMPLETION_MARKERS[engine]
+        return {"completion_marker_seen": any(marker in line for line in stream)}
 
 
 def model_metadata(path):
