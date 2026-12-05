@@ -165,7 +165,9 @@ uv run ruff check .
 uv run ruff format .
 ```
 
-CI runs lint and the test suite on Linux, macOS and Windows with Python 3.12, plus Linux with Python 3.13. See [testing](TESTING.md) for coverage and limits.
+CI runs lint and the test suite in one Linux job with Python 3.12. MK still targets macOS and Windows: run `uv run pytest` there before changes to paths, processes or SSH. See [testing](TESTING.md) for coverage and limits.
+
+Known gaps and finished fixes are tracked in [IMPROVEMENTS.md](IMPROVEMENTS.md); the rules for changing the kitchen are in [AGENTS.md](AGENTS.md#improving-the-kitchen).
 
 ## Agent guidance and skills
 

@@ -10,3 +10,9 @@
 - Keep secrets in environment settings or supported ignored credential files. Never expose or commit credentials. Respect licenses, approved paths, and SSH host-key verification.
 - For important behavior changes, update regression tests and run `uv run pytest`. Use appropriate imports, samples, and file checks. State what was actually verified; scaffolds and completion markers do not establish scientific validity or convergence.
 - Distinguish installed tools, working connections, adapters, and pending access. When blocked, report the dependency and continue independent work.
+
+## Improving the kitchen
+
+- While working on a task, do not modify MK's code, tests or house rules. End the task's `report.md` with a short **Kitchen feedback** section (anything missing, awkward or broken in MK, not scientific findings) and add each item under Open in `IMPROVEMENTS.md`.
+- Fix kitchen problems in a separate session on a branch: write a test that fails without the fix, then the fix, then run `uv run pytest` and `uv run ruff check .`, and open a PR for the owner to review. Agent problems are fixed in `AGENTS.md`, `docs/` or a skill instead.
+- When a fix closes an item, move it to Done in `IMPROVEMENTS.md` with the date and PR, and add its **Eval** line: what a future end-to-end check of the agent and kitchen should verify.
