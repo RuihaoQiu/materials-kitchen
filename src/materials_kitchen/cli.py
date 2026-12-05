@@ -4,11 +4,12 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from materials_kitchen import checks, compute, engines, pinned, sources, storage
+from materials_kitchen import checks, compute, engines, pinned, sources, storage, tasks
 
 PACKAGE_NAME = "materials_kitchen"
 FULL_EXTRA_HINT = "install the full extra with `uv sync --all-extras`"
@@ -16,6 +17,8 @@ MODEL_REPOSITORIES = ("mace", "chgnet", "sevennet", "nep")
 PROBE_WORKERS = 8
 UNREADY_STATUSES = {"failed", "pending"}
 USAGE_ERROR = 2
+REDACTED = "<redacted>"
+SECRET_PARAMETER = re.compile(r"key|token|secret|password|signature", re.IGNORECASE)
 
 
 def handle_init(args: argparse.Namespace) -> dict[str, Any]:
@@ -48,8 +51,22 @@ def handle_fetch_pinned(args: argparse.Namespace) -> dict[str, Any]:
     return pinned.fetch_pinned_files()
 
 
-def handle_task(args: argparse.Namespace) -> dict[str, Any]:
-    return {"task": str(storage.create_task(storage.ensure_layout(), args.id))}
+def handle_task_new(args: argparse.Namespace) -> dict[str, Any]:
+    folder = tasks.create_task(storage.ensure_layout(), args.id, goal=args.goal)
+    return {"task": args.id, "folder": str(folder), "attempt": tasks.FIRST_ATTEMPT}
+
+
+def handle_task_show(args: argparse.Namespace) -> dict[str, Any]:
+    return tasks.summary(storage.ensure_layout(), args.id)
+
+
+def handle_attempt_new(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    number = tasks.create_attempt(
+        root, args.task, change=args.change, reason=args.reason, derived_from=args.from_attempt
+    )
+    inputs = tasks.attempt_folder(root, args.task, number) / "inputs"
+    return {"task": args.task, "attempt": number, "inputs": str(inputs)}
 
 
 def handle_models(args: argparse.Namespace) -> dict[str, Any]:
@@ -78,19 +95,70 @@ def handle_models(args: argparse.Namespace) -> dict[str, Any]:
 def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
     from ase.io import read
 
+    context = _task_context(args)
+    output = _prepare_destination(args, context)
     with args.file.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     origin = {"filename": args.file.name, "sha256": digest}
-    engines.prepare(args.engine, read(args.file), args.output, source=origin)
-    return {"template_directory": str(args.output)}
+    engines.prepare(args.engine, read(args.file), output, source=origin)
+    if context:
+        root, task_id, attempt = context
+        tasks.record(
+            root,
+            task_id,
+            attempt,
+            "prepare",
+            inputs=tasks.file_records(root, [args.file]),
+            outputs=tasks.file_records(root, [output]),
+            arguments={"engine": args.engine},
+        )
+    return {"template_directory": str(output)}
+
+
+def _prepare_destination(args: argparse.Namespace, context: tuple | None) -> Path:
+    if context is None:
+        if args.output is None:
+            raise ValueError("give an output directory, or --task to prepare into an attempt")
+        return args.output
+    if args.output is not None:
+        raise ValueError("with --task, inputs are prepared into the attempt; omit the output")
+    root, task_id, attempt = context
+    return tasks.attempt_folder(root, task_id, attempt) / "inputs" / args.engine
 
 
 def handle_inspect_output(args: argparse.Namespace) -> dict[str, Any]:
-    return engines.inspect_output(args.engine, args.file)
+    context = _task_context(args)
+    result = engines.inspect_output(args.engine, args.file)
+    _record_inspection(context, "inspect-output", args.file, result, {"engine": args.engine})
+    return result
 
 
 def handle_inspect_nep(args: argparse.Namespace) -> dict[str, Any]:
-    return engines.model_metadata(args.file)
+    context = _task_context(args)
+    result = engines.model_metadata(args.file)
+    _record_inspection(context, "inspect-nep", args.file, result, {})
+    return result
+
+
+def _record_inspection(
+    context: tuple | None, action: str, path: Path, result: dict, arguments: dict
+) -> None:
+    if context:
+        root, task_id, attempt = context
+        inputs = tasks.file_records(root, [path])
+        tasks.record(
+            root, task_id, attempt, action, inputs=inputs, arguments=arguments, result=result
+        )
+
+
+def _task_context(args: argparse.Namespace) -> tuple[Path, str, int] | None:
+    """Resolve --task/--attempt before any work, so a bad task never half-runs a command."""
+    if args.task is None:
+        if args.attempt is not None:
+            raise ValueError("--attempt requires --task")
+        return None
+    root = storage.ensure_layout()
+    return root, args.task, tasks.resolve_attempt(root, args.task, args.attempt)
 
 
 def handle_check(args: argparse.Namespace) -> dict[str, Any]:
@@ -108,6 +176,9 @@ def handle_check(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def handle_source(args: argparse.Namespace) -> dict[str, Any]:
+    if args.task and not args.save:
+        raise ValueError("--task records saved retrievals; add --save")
+    context = _task_context(args)
     source = sources.get(args.id)
     is_folder = isinstance(source, sources.FolderSource)
     if args.file and not is_folder:
@@ -115,10 +186,11 @@ def handle_source(args: argparse.Namespace) -> dict[str, Any]:
     if is_folder and (args.url or args.param):
         raise ValueError("folder sources use --file")
     if args.file:
-        return _retrieved(args, source, source.read_file(args.file), "configured local folder")
+        payload = source.read_file(args.file)
+        return _retrieved(args, source, payload, "configured local folder", context)
     if args.url or args.param or args.save and source.entry["probe"]:
         sample = source.fetch(url=args.url, params=_parse_params(args.param))
-        return _retrieved(args, source, sample.payload, sample.host)
+        return _retrieved(args, source, sample.payload, sample.host, context)
     if args.save:
         raise ValueError("specify a selected file or a bounded query when saving")
     result = source.probe()
@@ -134,7 +206,11 @@ def _parse_params(parameters: list[str]) -> dict[str, str]:
 
 
 def _retrieved(
-    args: argparse.Namespace, source: sources.Source, payload: bytes, origin: str
+    args: argparse.Namespace,
+    source: sources.Source,
+    payload: bytes,
+    origin: str,
+    context: tuple[Path, str, int] | None,
 ) -> dict[str, Any]:
     result = {
         "bytes": len(payload),
@@ -143,9 +219,25 @@ def _retrieved(
     }
     if args.save:
         root = storage.ensure_layout()
-        bundle = storage.save_sample(root, args.id, _identifier(args, source), payload, origin)
+        identifier = _identifier(args, source)
+        bundle = storage.save_sample(root, args.id, identifier, payload, origin)
         result["bundle"] = str(bundle)
+        if context:
+            _, task_id, attempt = context
+            arguments = {
+                "source": args.id,
+                "identifier": identifier,
+                "params": _redacted(_parse_params(args.param)),
+            }
+            outputs = tasks.file_records(root, [bundle / "artifact"])
+            tasks.record(root, task_id, attempt, "source", outputs=outputs, arguments=arguments)
     return result
+
+
+def _redacted(params: dict[str, str]) -> dict[str, str]:
+    return {
+        name: REDACTED if SECRET_PARAMETER.search(name) else value for name, value in params.items()
+    }
 
 
 def _identifier(args: argparse.Namespace, source: sources.Source) -> str:
@@ -169,9 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("source-report").set_defaults(handler=None)
     commands.add_parser("fetch-pinned", aliases=["stock"]).set_defaults(handler=handle_fetch_pinned)
     _add_models_parser(commands)
-    task = commands.add_parser("task")
-    task.add_argument("id")
-    task.set_defaults(handler=handle_task)
+    _add_task_parsers(commands)
     check = commands.add_parser("check")
     check.add_argument("--online", action="store_true")
     check.set_defaults(handler=handle_check)
@@ -205,6 +295,33 @@ def _add_models_parser(commands: argparse._SubParsersAction) -> None:
     plan.add_argument("--save", action="store_true")
 
 
+def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
+    task_commands = commands.add_parser("task").add_subparsers(dest="task_command", required=True)
+    new = task_commands.add_parser("new", help="create a task with attempt 1")
+    new.add_argument("id")
+    new.add_argument("--goal", default="")
+    new.set_defaults(handler=handle_task_new)
+    show = task_commands.add_parser("show", help="summarize the goal and every attempt")
+    show.add_argument("id")
+    show.set_defaults(handler=handle_task_show)
+    attempt_commands = commands.add_parser("attempt").add_subparsers(
+        dest="attempt_command", required=True
+    )
+    attempt = attempt_commands.add_parser("new", help="recook: derive a new attempt")
+    attempt.add_argument("task")
+    attempt.add_argument("--change", required=True, help="what differs from the parent attempt")
+    attempt.add_argument("--reason", required=True, help="why the change was made")
+    attempt.add_argument(
+        "--from", dest="from_attempt", type=int, help="parent attempt (default: the latest)"
+    )
+    attempt.set_defaults(handler=handle_attempt_new)
+
+
+def _add_task_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--task", help="record this action in the task's ledger")
+    parser.add_argument("--attempt", type=int, help="attempt to record against (default: latest)")
+
+
 def _add_source_parser(commands: argparse._SubParsersAction) -> None:
     source = commands.add_parser("source")
     source.add_argument("id", choices=sources.CATALOG)
@@ -212,6 +329,7 @@ def _add_source_parser(commands: argparse._SubParsersAction) -> None:
     source.add_argument("--param", action="append", default=[], metavar="KEY=VALUE")
     source.add_argument("--file", help="read a selected file from a configured local source")
     source.add_argument("--save", action="store_true")
+    _add_task_options(source)
     source.set_defaults(handler=handle_source)
 
 
@@ -219,14 +337,17 @@ def _add_engine_parsers(commands: argparse._SubParsersAction) -> None:
     prepare = commands.add_parser("prepare")
     prepare.add_argument("engine", choices=engines.INPUTS)
     prepare.add_argument("file", type=Path)
-    prepare.add_argument("output", type=Path)
+    prepare.add_argument("output", type=Path, nargs="?", help="omit when using --task")
+    _add_task_options(prepare)
     prepare.set_defaults(handler=handle_prepare)
     inspect = commands.add_parser("inspect-output")
     inspect.add_argument("engine", choices=engines.INPUTS)
     inspect.add_argument("file", type=Path)
+    _add_task_options(inspect)
     inspect.set_defaults(handler=handle_inspect_output)
     nep = commands.add_parser("inspect-nep")
     nep.add_argument("file", type=Path)
+    _add_task_options(nep)
     nep.set_defaults(handler=handle_inspect_nep)
 
 

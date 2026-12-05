@@ -142,7 +142,7 @@ def test_missing_internal_module_is_not_reported_as_missing_extra() -> None:
     "arguments",
     [
         ["init"],
-        ["task", "cli-fixture"],
+        ["task", "new", "cli-fixture"],
         ["models", "repos"],
         ["prepare", "vasp", str(FIXTURES_DIR / "structure.extxyz"), "{storage}/vasp"],
         ["inspect-output", "vasp", str(FIXTURES_DIR / "vasp.out")],

@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from materials_kitchen import compute, engines, storage
+from materials_kitchen import compute, engines, storage, tasks
 from materials_kitchen.paths import FIXTURES_DIR
 
 # Distribution name -> module whose import proves the package is usable.
@@ -125,9 +125,9 @@ def _check_nep_header() -> None:
 
 
 def _check_task_and_mock_budget(root: Path) -> None:
-    task = storage.create_task(root, "readiness-fixture")
-    record = json.loads((task / "task.json").read_text(encoding="utf-8"))
-    _require(record["jobs"] == [], "new task record is not empty")
+    tasks.create_task(root, "readiness-fixture")
+    actions = [entry["action"] for entry in tasks.ledger_entries(root, "readiness-fixture")]
+    _require(actions == ["task", "attempt"], "new task ledger is not as expected")
     jobs = compute.MockJobs(**MOCK_BUDGET)
     job = jobs.submit(1, 1)
     try:
