@@ -18,7 +18,7 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 | --- | --- | --- |
 | Take an order | Task (the recipe) | `mk task new ID --goal "…"` |
 | Fetch ingredients | Pantry and suppliers | `mk source ID … --save --task ID` |
-| Prepare | Prep station | `mk prepare ENGINE FILE --task ID` |
+| Prepare | Prep station | `mk prepare ENGINE FILE --derived-from BUNDLE --task ID` |
 | Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
 | Cook | Remote engines | *not yet implemented; every job will need the owner's approval* |
 | Watch the pot | Scheduler | `mk scheduler` (read-only today) |

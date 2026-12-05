@@ -42,3 +42,14 @@ def save_sample(root: Path, source: str, identifier: str, payload: bytes, origin
     }
     write_json(bundle / "provenance.json", record)
     return bundle
+
+
+def verified_bundle(bundle: Path) -> dict[str, Any]:
+    """Return a saved bundle's provenance after checking its artifact is unchanged."""
+    provenance = bundle / "provenance.json"
+    if not (provenance.is_file() and (bundle / "artifact").is_file()):
+        raise ValueError(f"{bundle} is not a saved source bundle")
+    record = json.loads(provenance.read_text(encoding="utf-8"))
+    if hashlib.sha256((bundle / "artifact").read_bytes()).hexdigest() != record["sha256"]:
+        raise ValueError(f"{bundle} artifact no longer matches its provenance")
+    return record
