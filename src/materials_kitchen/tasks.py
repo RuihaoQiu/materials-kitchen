@@ -95,6 +95,19 @@ def file_records(root: Path, paths: list[Path]) -> list[dict[str, str]]:
     ]
 
 
+def task_files(root: Path, task_id: str, paths: list[Path]) -> list[Path]:
+    """Return the given paths after checking each exists inside the task's folder."""
+    folder = task_folder(root, task_id).resolve()
+    for path in paths:
+        if not path.exists():
+            raise ValueError(f"{path} does not exist")
+        if not path.resolve().is_relative_to(folder):
+            raise ValueError(
+                f"{path} is outside task {task_id}; only its own files can be recorded"
+            )
+    return paths
+
+
 def record(
     root: Path,
     task_id: str,

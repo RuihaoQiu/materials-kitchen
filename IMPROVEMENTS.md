@@ -15,7 +15,6 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
 - [ ] An MP bundle's `provenance.json` gives the identifier "custom API query"; the requested `material_ids` appear only in the ledger, so the bundle alone doesn't say which material it holds. (Found in task batio3-tetragonal-relax.)
 - [ ] Extracting a structure from a saved MP bundle needs a hand-written script. MK could offer this format conversion, recorded in the ledger. (batio3-tetragonal-relax)
-- [ ] Files the agent writes into an attempt (INCAR, KPOINTS, POTCAR.spec, extracted CIF) aren't recorded in the ledger; there's no command to record agent-written inputs with checksums. (batio3-tetragonal-relax)
 - [ ] No `mk` command shows which settings are configured; `mk catalog` lists setting names but not whether each is set. (batio3-tetragonal-relax)
 - [ ] COD didn't respond (ReadTimeout), and the COD connector can only fetch a CIF by ID, not search by formula. (batio3-tetragonal-relax)
 
@@ -25,6 +24,8 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
   - Eval: in a task that fetches from a source and prepares inputs, the prepare ledger entry lists the source entry's output (same path and sha256) among its inputs.
 - [x] 2026-12-05 The `vasp-outcar` skill teaches the agent to search an OUTCAR with `grep`, `tail` and `awk` where it lives, rather than MK parsing it; its commands are tested against a real OUTCAR. `mk inspect-output` now reads whole outputs line by line, so a completion marker past the old 2 MiB limit is no longer missed (PR #11)
   - Eval: given a VASP run whose last ionic step hit NELM, the agent searches the OUTCAR with the skill's commands, quotes the command and lines in `decisions.md`, and creates a new attempt with a change and reason.
+- [x] 2026-12-05 `mk attempt record TASK PATH... [--attempt N]` logs files the agent wrote inside the task (inputs, scripts; folders are expanded) with their checksums, and refuses missing files or paths outside the task. Found in task batio3-tetragonal-relax, whose attempt 1 inputs are now recorded (PR #13)
+  - Eval: after the agent writes its own input files for an attempt, the ledger has a `record` entry listing each of them with a checksum that matches the file.
 
 <!-- - [x] YYYY-MM-DD What changed (PR #N)
        - Eval: what an end-to-end check should verify. -->

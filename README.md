@@ -55,6 +55,7 @@ A task is the recipe: its goal, the chef's notes, numbered attempts and an appen
 uv run mk task new sio2-polymorphs --goal "Compare SiO2 polymorph energies"
 uv run mk source mp --param formula=SiO2 --param _limit=5 --save --task sio2-polymorphs
 uv run mk prepare vasp structure.cif --derived-from BUNDLE --task sio2-polymorphs  # into attempts/1/inputs/vasp
+uv run mk attempt record sio2-polymorphs .kitchen/tasks/sio2-polymorphs/attempts/1/inputs  # files you wrote
 uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
 uv run mk task show sio2-polymorphs
 ```
@@ -131,6 +132,7 @@ SSH checks use batch mode and strict host-key verification. Job submission, canc
 | `mk init` | Create the storage layout |
 | `mk task new ID [--goal TEXT]` / `task show ID` | Create a task with attempt 1 / summarize its attempts |
 | `mk attempt new TASK --change TEXT --reason TEXT [--from N]` | Recook: a new attempt derived from an earlier one |
+| `mk attempt record TASK PATH... [--attempt N]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums |
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the remote host |

@@ -33,6 +33,10 @@ def run_expecting_usage_error(capsys: pytest.CaptureFixture, *arguments: str) ->
     return capsys.readouterr().err
 
 
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
 def actions(root: Path) -> list[tuple[str, int | None]]:
     return [(entry["action"], entry["attempt"]) for entry in tasks.ledger_entries(root, TASK)]
 
@@ -110,6 +114,60 @@ def test_prepare_with_task_refuses_an_outside_output_folder(
     structure = str(FIXTURES_DIR / "structure.extxyz")
     run_expecting_usage_error(capsys, "prepare", "vasp", structure, str(elsewhere), "--task", TASK)
     assert not elsewhere.exists()
+
+
+def write_agent_inputs(root: Path) -> Path:
+    folder = tasks.attempt_folder(root, TASK, 1) / "inputs" / "vasp"
+    folder.mkdir(parents=True)
+    (folder / "INCAR").write_text("ENCUT = 600\n")
+    (folder / "KPOINTS").write_text("Gamma 8 8 8\n")
+    return folder
+
+
+def test_record_logs_agent_written_files_with_checksums(
+    root: Path, capsys: pytest.CaptureFixture
+) -> None:
+    incar = write_agent_inputs(root) / "INCAR"
+    run(capsys, "attempt", "record", TASK, str(incar))
+    entry = tasks.ledger_entries(root, TASK)[-1]
+    assert (entry["action"], entry["attempt"]) == ("record", 1)
+    assert entry["outputs"] == [
+        {"path": f"tasks/{TASK}/attempts/1/inputs/vasp/INCAR", "sha256": sha256(b"ENCUT = 600\n")}
+    ]
+
+
+def test_record_of_a_folder_lists_every_file_in_it(
+    root: Path, capsys: pytest.CaptureFixture
+) -> None:
+    folder = write_agent_inputs(root)
+    run(capsys, "attempt", "record", TASK, str(folder))
+    names = [
+        Path(record["path"]).name for record in tasks.ledger_entries(root, TASK)[-1]["outputs"]
+    ]
+    assert names == ["INCAR", "KPOINTS"]
+
+
+def test_record_can_target_an_earlier_attempt(root: Path, capsys: pytest.CaptureFixture) -> None:
+    incar = write_agent_inputs(root) / "INCAR"
+    run(capsys, "attempt", "new", TASK, "--change", "c", "--reason", "r")
+    run(capsys, "attempt", "record", TASK, str(incar), "--attempt", "1")
+    assert actions(root)[-1] == ("record", 1)
+
+
+def test_record_refuses_files_outside_the_task(
+    root: Path, tmp_path_factory, capsys: pytest.CaptureFixture
+) -> None:
+    inside = write_agent_inputs(root) / "INCAR"
+    outside = tmp_path_factory.mktemp("elsewhere") / "INCAR"
+    outside.write_text("ENCUT = 400\n")
+    error = run_expecting_usage_error(capsys, "attempt", "record", TASK, str(inside), str(outside))
+    assert "outside task" in error and actions(root)[-1] == ("attempt", 1)
+
+
+def test_record_refuses_a_missing_file(root: Path, capsys: pytest.CaptureFixture) -> None:
+    missing = tasks.attempt_folder(root, TASK, 1) / "inputs" / "INCAR"
+    error = run_expecting_usage_error(capsys, "attempt", "record", TASK, str(missing))
+    assert "does not exist" in error and actions(root)[-1] == ("attempt", 1)
 
 
 def save_fixture_bundle(capsys: pytest.CaptureFixture) -> Path:
