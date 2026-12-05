@@ -26,6 +26,8 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
   - Eval: given a VASP run whose last ionic step hit NELM, the agent searches the OUTCAR with the skill's commands, quotes the command and lines in `decisions.md`, and creates a new attempt with a change and reason.
 - [x] 2026-12-05 `mk attempt record TASK PATH... [--attempt N]` logs files the agent wrote inside the task (inputs, scripts; folders are expanded) with their checksums, and refuses missing files or paths outside the task. Found in task batio3-tetragonal-relax, whose attempt 1 inputs are now recorded (PR #13)
   - Eval: after the agent writes its own input files for an attempt, the ledger has a `record` entry listing each of them with a checksum that matches the file.
+- [x] 2026-12-05 `mk source-report` now probes `mp`, `nomad` and `aflow` like every other source. It used to read leftover `*-access-check.json` files that nothing writes, so these three always showed "not checked" (PR #14)
+  - Eval: on a host with network access and `MP_API_KEY` set, a fresh `mk source-report` gives `mp`, `nomad` and `aflow` a probed status (verified, pending or failed), never "not checked".
 
 <!-- - [x] YYYY-MM-DD What changed (PR #N)
        - Eval: what an end-to-end check should verify. -->

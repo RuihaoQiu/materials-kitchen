@@ -29,39 +29,7 @@ def main():
         print(json.dumps({"source": source, **result}), flush=True)
 
     for source in ("mp", "nomad", "aflow"):
-        saved = provenance / f"{source}-access-check.json"
-        if saved.exists():
-            try:
-                previous = json.loads(saved.read_text(encoding="utf-8"))
-                if not isinstance(previous, dict):
-                    raise ValueError("expected a report object")
-            except (OSError, ValueError) as exc:
-                note(
-                    source,
-                    {
-                        "status": "incomplete",
-                        "reason": "previous check unreadable; run mk source " + source,
-                        "error_type": type(exc).__name__,
-                    },
-                )
-            else:
-                note(
-                    source,
-                    {
-                        "status": "previously verified; not retested",
-                        "evidence": str(saved),
-                        "checked_at": previous.get("checked_at"),
-                        "limits": previous.get("scope_limits", []),
-                    },
-                )
-        else:
-            note(
-                source,
-                {
-                    "status": "not checked",
-                    "reason": "no previous check; run mk source " + source,
-                },
-            )
+        note(source, sources.get(source).probe())
     for source in (
         "cod",
         "materials-cloud",

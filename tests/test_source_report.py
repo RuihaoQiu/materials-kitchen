@@ -31,7 +31,7 @@ PAYLOADS = {
     "nist": b"interatomic potential",
     "aflow": b"prototype encyclopedia",
 }
-PREVIOUS_REPORT = json.dumps({"checked_at": "fixture-time", "scope_limits": ["metadata only"]})
+ACCESS_PENDING = {"icsd", "vasp-potcar", "group", "local-reference", "uploads"}
 
 
 def test_import_starts_no_checks_and_writes_no_report() -> None:
@@ -48,7 +48,6 @@ def run_report(
     *,
     fail_source: str | None = None,
     parser_available: bool = True,
-    previous_report: str | None = None,
 ) -> dict:
     """Run the report with fake responses; return it after checking bundles and skipped sources."""
     data = storage.ensure_layout(root / "data")
@@ -72,20 +71,22 @@ def run_report(
             payload = PAYLOADS.get(source.id)
         return sources.Sample(payload, "text/plain", "fixture.test")
 
-    if previous_report is not None:
-        (data / "provenance/mp-access-check.json").write_text(previous_report)
     real_find_spec = importlib.util.find_spec
 
     def find_spec(name: str):
         return None if name == "ase" and not parser_available else real_find_spec(name)
 
-    pending = {"status": "pending", "evidence": "fixture access missing"}
+    def probe(source: sources.Source) -> dict:
+        if source.id in ACCESS_PENDING:
+            return {"status": "pending", "evidence": "fixture access missing"}
+        return {"status": "verified sample", "evidence": f"{source.id} fixture"}
+
     with (
         patch.object(storage, "ensure_layout", return_value=data),
         patch.object(source_report.config, "storage_root", return_value=data),
         patch.object(pinned, "PINNED_FILES", pins),
         patch.object(sources.HttpSource, "fetch", autospec=True, side_effect=fetch),
-        patch.object(sources.Source, "probe", return_value=pending),
+        patch.object(sources.Source, "probe", autospec=True, side_effect=probe),
         patch.object(importlib.util, "find_spec", side_effect=find_spec),
     ):
         assert source_report.main() == 0
@@ -103,7 +104,6 @@ def test_fresh_clone_reports_every_source_without_claiming_missing_checks(
 ) -> None:
     report = run_report(tmp_path)
     assert set(sources.CATALOG) <= set(report)
-    assert {report[name]["status"] for name in ("mp", "nomad", "aflow")} == {"not checked"}
     assert report["cp2k-data"]["pinned_checksum_verified"] is True
     assert report["cp2k-data"]["pseudopotentials"]["status"] == "verified"
     assert report["mptrj"]["status"] == "metadata verified"
@@ -118,17 +118,19 @@ def test_one_source_failure_does_not_stop_other_checks(
     assert statuses == ("incomplete", "verified", "pending")
 
 
-def test_previous_evidence_and_missing_parser_remain_explicit(
+def test_mp_nomad_and_aflow_are_probed_like_every_other_source(
     tmp_path: Path, capsys: pytest.CaptureFixture
 ) -> None:
-    report = run_report(tmp_path, previous_report=PREVIOUS_REPORT, parser_available=False)
-    assert report["mp"]["status"] == "previously verified; not retested"
-    assert report["mp"]["checked_at"] == "fixture-time"
+    report = run_report(tmp_path)
+    assert [report[name]["evidence"] for name in ("mp", "nomad", "aflow")] == [
+        "mp fixture",
+        "nomad fixture",
+        "aflow fixture",
+    ]
+
+
+def test_missing_parser_is_reported_rather_than_a_full_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    report = run_report(tmp_path, parser_available=False)
     assert report["cod"]["status"] == "retrieval verified; parser pending"
-
-
-def test_unreadable_previous_report_does_not_abort_independent_checks(
-    tmp_path: Path, capsys: pytest.CaptureFixture
-) -> None:
-    report = run_report(tmp_path, previous_report="not JSON")
-    assert (report["mp"]["status"], report["nist"]["status"]) == ("incomplete", "verified")
