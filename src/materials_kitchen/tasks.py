@@ -18,7 +18,35 @@ LEDGER = "ledger.jsonl"
 ATTEMPTS = "attempts"
 ATTEMPT_RECORD = "attempt.json"
 ATTEMPT_FOLDERS = ("inputs", "outputs")
-TASK_NOTES = ("plan", "decisions", "report")
+# Note templates give structure only; every entry in them is the chef's to write.
+TASK_NOTES = {
+    "plan.md": """# Plan
+
+## Goal
+
+## Acceptance criteria
+<!-- What result counts as done, with numbers where possible. -->
+
+## Steps
+""",
+    "decisions.md": """# Decisions
+
+One row per choice. Evidence is a source (paper, database record, documentation, an earlier
+task) or "unverified" for a value recalled from memory.
+
+| Setting | Value | Reason | Evidence | How to check |
+| --- | --- | --- | --- | --- |
+""",
+    "report.md": """# Report
+
+## Outcome
+
+## Checked, and not checked
+
+## Kitchen feedback
+<!-- Anything missing, awkward or broken in MK. Add each item to IMPROVEMENTS.md. -->
+""",
+}
 EMPTY_BUDGET = dict.fromkeys(("cpu_hours", "gpu_hours", "wall_hours", "cost", "currency"))
 FIRST_ATTEMPT = 1
 
@@ -38,8 +66,8 @@ def create_task(root: Path, task_id: str, goal: str = "") -> Path:
             "created_at": storage.utc_now(),
         },
     )
-    for name in TASK_NOTES:
-        (folder / f"{name}.md").write_text(f"# {name.title()}\n", encoding="utf-8")
+    for name, template in TASK_NOTES.items():
+        (folder / name).write_text(template, encoding="utf-8")
     (folder / LEDGER).touch()
     record(root, task_id, None, "task", arguments={"goal": goal})
     _write_attempt(root, task_id, FIRST_ATTEMPT, derived_from=None, change=None, reason=None)

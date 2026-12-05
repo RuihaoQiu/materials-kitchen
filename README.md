@@ -175,8 +175,9 @@ Known gaps and finished fixes are tracked in [IMPROVEMENTS.md](IMPROVEMENTS.md);
 
 [AGENTS.md](AGENTS.md) holds the working rules for coding agents: source-first retrieval, provenance, the preparation-only stopping point and the remote-only model policy. Codex reads it directly; Claude Code reads it through [CLAUDE.md](CLAUDE.md). Open the repository folder itself as the agent's project so the instructions load.
 
-Three local skills need no MCP server or engine. Codex finds them in `.agents/skills/`, Claude Code through the `.claude/skills` link:
+Four local skills need no MCP server or engine. Codex finds them in `.agents/skills/`, Claude Code through the `.claude/skills` link:
 
 - [`general-property-units`](.agents/skills/general-property-units/SKILL.md) checks and converts energy, force, stress and pressure units.
 - [`general-peer-review`](.agents/skills/general-peer-review/SKILL.md) reviews a research plan, simulation protocol or results report.
 - [`vasp-outcar`](.agents/skills/vasp-outcar/SKILL.md) finds the facts in a VASP OUTCAR with `grep`, `tail` and `awk`, on the server where it lives. Its commands are tested against a real OUTCAR.
+- [`vasp-relaxation`](.agents/skills/vasp-relaxation/SKILL.md) is a checklist for preparing and accepting a VASP relaxation: what to relax, stopping criteria, Pulay stress, smearing, symmetry and spin, and the acceptance criteria to write first.

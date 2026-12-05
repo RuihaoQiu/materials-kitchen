@@ -54,6 +54,20 @@ def test_new_task_has_notes_goal_and_first_attempt(root: Path) -> None:
     assert actions(root) == [("task", None), ("attempt", 1)]
 
 
+@pytest.mark.parametrize(
+    ("note", "section"),
+    [
+        ("plan.md", "## Acceptance criteria"),
+        ("decisions.md", "| Setting | Value | Reason | Evidence | How to check |"),
+        ("report.md", "## Kitchen feedback"),
+    ],
+)
+def test_new_task_notes_prompt_for_criteria_evidence_and_feedback(
+    root: Path, note: str, section: str
+) -> None:
+    assert section in (tasks.task_folder(root, TASK) / note).read_text(encoding="utf-8")
+
+
 def test_existing_task_is_never_overwritten(root: Path) -> None:
     plan = tasks.task_folder(root, TASK) / "plan.md"
     plan.write_text("preserve")
