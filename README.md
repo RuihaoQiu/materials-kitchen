@@ -54,12 +54,12 @@ A task is the recipe: its goal, the chef's notes, numbered attempts and an appen
 ```sh
 uv run mk task new sio2-polymorphs --goal "Compare SiO2 polymorph energies"
 uv run mk source mp --param formula=SiO2 --param _limit=5 --save --task sio2-polymorphs
-uv run mk prepare vasp structure.cif --task sio2-polymorphs        # into attempts/1/inputs/vasp
+uv run mk prepare vasp structure.cif --derived-from BUNDLE --task sio2-polymorphs  # into attempts/1/inputs/vasp
 uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
 uv run mk task show sio2-polymorphs
 ```
 
-Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Secrets in query strings and secret-looking parameters are never written. See [concepts](docs/CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
+Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. `--derived-from` names the saved source bundle a structure file was extracted from, so the ledger links the prepared input back to its source record; MK refuses a bundle whose artifact no longer matches its provenance. Secrets in query strings and secret-looking parameters are never written. See [concepts](docs/CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
 
 ## Retrieve data
 
@@ -135,7 +135,7 @@ SSH checks use batch mode and strict host-key verification. Job submission, canc
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the remote host |
 | `mk scheduler [--job-id ID]` | Read-only Slurm partition or job status |
-| `mk prepare ENGINE INPUT (NEW_DIR \| --task ID)` | Write a structure and draft input scaffold |
+| `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--derived-from BUNDLE]` | Write a structure and draft input scaffold |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
 
 `source --save`, `prepare` and `inspect-*` accept `--task ID [--attempt N]` to record the action in that task's ledger. Commands print JSON. A `pending` or `failed` status exits with code 1; invalid options or missing configuration exit with code 2.

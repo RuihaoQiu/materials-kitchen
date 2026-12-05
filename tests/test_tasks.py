@@ -112,6 +112,47 @@ def test_prepare_with_task_refuses_an_outside_output_folder(
     assert not elsewhere.exists()
 
 
+def save_fixture_bundle(capsys: pytest.CaptureFixture) -> Path:
+    sample = sources.Sample(b"fixture response", "application/json", "fixture.test")
+    with patch.object(sources.HttpSource, "fetch", return_value=sample):
+        result = run(capsys, "source", "nist", "--param", "q=Si", "--save", "--task", TASK)
+    return Path(result["bundle"])
+
+
+def test_prepare_links_its_structure_to_the_source_bundle_it_came_from(
+    root: Path, capsys: pytest.CaptureFixture
+) -> None:
+    bundle = save_fixture_bundle(capsys)
+    structure = str(FIXTURES_DIR / "structure.extxyz")
+    run(capsys, "prepare", "vasp", structure, "--derived-from", str(bundle), "--task", TASK)
+    source_entry, prepare_entry = tasks.ledger_entries(root, TASK)[-2:]
+    assert source_entry["outputs"][0] in prepare_entry["inputs"]
+
+
+def test_prepare_refuses_a_bundle_whose_artifact_no_longer_matches_its_provenance(
+    root: Path, capsys: pytest.CaptureFixture
+) -> None:
+    bundle = save_fixture_bundle(capsys)
+    (bundle / "artifact").write_bytes(b"edited after retrieval")
+    structure = str(FIXTURES_DIR / "structure.extxyz")
+    error = run_expecting_usage_error(
+        capsys, "prepare", "vasp", structure, "--derived-from", str(bundle), "--task", TASK
+    )
+    assert "provenance" in error
+    assert actions(root)[-1] == ("source", 1)
+
+
+def test_prepare_refuses_a_folder_that_is_not_a_saved_bundle(
+    root: Path, tmp_path_factory, capsys: pytest.CaptureFixture
+) -> None:
+    folder = tmp_path_factory.mktemp("not-a-bundle")
+    structure = str(FIXTURES_DIR / "structure.extxyz")
+    run_expecting_usage_error(
+        capsys, "prepare", "vasp", structure, "--derived-from", str(folder), "--task", TASK
+    )
+    assert actions(root)[-1] == ("attempt", 1)
+
+
 @pytest.mark.parametrize(
     "options", [("--task", "missing-task"), ("--task", TASK, "--attempt", "9"), ("--attempt", "1")]
 )

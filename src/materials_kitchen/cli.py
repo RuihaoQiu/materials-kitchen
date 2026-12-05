@@ -97,9 +97,16 @@ def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
 
     context = _task_context(args)
     output = _prepare_destination(args, context)
+    inputs = [args.file]
     with args.file.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     origin = {"filename": args.file.name, "sha256": digest}
+    if args.derived_from:
+        bundle = storage.verified_bundle(args.derived_from)
+        origin["derived_from"] = {key: bundle[key] for key in ("source", "identifier", "sha256")}
+        artifact = args.derived_from / "artifact"
+        if artifact.resolve() != args.file.resolve():
+            inputs.append(artifact)
     engines.prepare(args.engine, read(args.file), output, source=origin)
     if context:
         root, task_id, attempt = context
@@ -108,7 +115,7 @@ def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
             task_id,
             attempt,
             "prepare",
-            inputs=tasks.file_records(root, [args.file]),
+            inputs=tasks.file_records(root, inputs),
             outputs=tasks.file_records(root, [output]),
             arguments={"engine": args.engine},
         )
@@ -338,6 +345,12 @@ def _add_engine_parsers(commands: argparse._SubParsersAction) -> None:
     prepare.add_argument("engine", choices=engines.INPUTS)
     prepare.add_argument("file", type=Path)
     prepare.add_argument("output", type=Path, nargs="?", help="omit when using --task")
+    prepare.add_argument(
+        "--derived-from",
+        type=Path,
+        metavar="BUNDLE",
+        help="saved source bundle the structure file was extracted from",
+    )
     _add_task_options(prepare)
     prepare.set_defaults(handler=handle_prepare)
     inspect = commands.add_parser("inspect-output")
