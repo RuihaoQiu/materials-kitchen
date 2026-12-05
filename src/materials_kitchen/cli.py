@@ -69,6 +69,14 @@ def handle_attempt_new(args: argparse.Namespace) -> dict[str, Any]:
     return {"task": args.task, "attempt": number, "inputs": str(inputs)}
 
 
+def handle_attempt_record(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+    files = tasks.file_records(root, tasks.task_files(root, args.task, args.paths))
+    tasks.record(root, args.task, attempt, "record", outputs=files)
+    return {"task": args.task, "attempt": attempt, "recorded": files}
+
+
 def handle_models(args: argparse.Namespace) -> dict[str, Any]:
     from materials_kitchen import models
 
@@ -322,6 +330,13 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
         "--from", dest="from_attempt", type=int, help="parent attempt (default: the latest)"
     )
     attempt.set_defaults(handler=handle_attempt_new)
+    record = attempt_commands.add_parser(
+        "record", help="log files you wrote in the task (inputs, scripts) with their checksums"
+    )
+    record.add_argument("task")
+    record.add_argument("paths", nargs="+", type=Path, help="files or folders inside the task")
+    record.add_argument("--attempt", type=int, help="attempt to record against (default: latest)")
+    record.set_defaults(handler=handle_attempt_record)
 
 
 def _add_task_options(parser: argparse.ArgumentParser) -> None:
