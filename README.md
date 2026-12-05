@@ -167,6 +167,8 @@ uv run ruff format .
 
 CI runs lint and the test suite on Linux, macOS and Windows with Python 3.12, plus Linux with Python 3.13. See [testing](TESTING.md) for coverage and limits.
 
+Known gaps and finished fixes are tracked in [IMPROVEMENTS.md](IMPROVEMENTS.md); the rules for changing the kitchen are in [AGENTS.md](AGENTS.md#improving-the-kitchen).
+
 ## Agent guidance and skills
 
 [AGENTS.md](AGENTS.md) holds the working rules for coding agents: source-first retrieval, provenance, the preparation-only stopping point and the remote-only model policy. Codex reads it directly; Claude Code reads it through [CLAUDE.md](CLAUDE.md). Open the repository folder itself as the agent's project so the instructions load.
