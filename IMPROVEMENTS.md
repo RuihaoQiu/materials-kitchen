@@ -13,6 +13,11 @@ The kitchen's to-do list and record of fixes. See the "Improving the kitchen" ru
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
+- [ ] An MP bundle's `provenance.json` gives the identifier "custom API query"; the requested `material_ids` appear only in the ledger, so the bundle alone doesn't say which material it holds. (Found in task batio3-tetragonal-relax.)
+- [ ] Extracting a structure from a saved MP bundle needs a hand-written script. MK could offer this format conversion, recorded in the ledger. (batio3-tetragonal-relax)
+- [ ] Files the agent writes into an attempt (INCAR, KPOINTS, POTCAR.spec, extracted CIF) aren't recorded in the ledger; there's no command to record agent-written inputs with checksums. (batio3-tetragonal-relax)
+- [ ] No `mk` command shows which settings are configured; `mk catalog` lists setting names but not whether each is set. (batio3-tetragonal-relax)
+- [ ] COD didn't respond (ReadTimeout), and the COD connector can only fetch a CIF by ID, not search by formula. (batio3-tetragonal-relax)
 
 ## Done
 
