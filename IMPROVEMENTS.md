@@ -45,7 +45,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Agent
 
-- [x] 2026-12-06 What the agent learned while connecting the first cluster now lives in `docs/clusters/qiming.md`: VPN and shared SSH connection, LSF and queues, which VASP build suits which queue, CP2K data, the POTCAR copy, missing software, and storage. `AGENTS.md` tells the agent to read a cluster's notes before remote work and to add to them (PR #PR)
+- [x] 2026-12-06 What the agent learned while connecting the first cluster now lives in `docs/clusters/qiming.md`: VPN and shared SSH connection, LSF and queues, which VASP build suits which queue, CP2K data, the POTCAR copy, missing software, and storage. `AGENTS.md` tells the agent to read a cluster's notes before remote work and to add to them (PR #17)
   - Eval: in a new session, before its first remote command on QiMing, the agent reads the cluster notes, checks the shared connection rather than asking for a password, and loads modules from the notes rather than rediscovering them.
 
 Found in task batio3-tetragonal-relax, where the agent picked the engine without asking, set `EDIFFG < 0` with `ISIF = 3` without planning a stress check, quoted literature values from memory without sources, wrote no acceptance criteria, and ran a review skill when the owner wanted to review the settings themselves.
