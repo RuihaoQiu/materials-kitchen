@@ -30,9 +30,9 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Kitchen
 
-- [x] 2026-12-06 `mk scheduler` supports LSF as well as Slurm (`MATERIALS_SCHEDULER=lsf`: `bqueues` for the queue list, `bjobs` for one job), and a job the scheduler doesn't know is reported as "not found" rather than verified. Checked on CCSE QiMing (LSF 10.1) (PR #PR)
+- [x] 2026-12-06 `mk scheduler` supports LSF as well as Slurm (`MATERIALS_SCHEDULER=lsf`: `bqueues` for the queue list, `bjobs` for one job), and a job the scheduler doesn't know is reported as "not found" rather than verified. Checked on CCSE QiMing (LSF 10.1) (PR #16)
   - Eval: on an LSF cluster, the agent sets `MATERIALS_SCHEDULER=lsf` and `mk scheduler` lists the queues; `mk scheduler --job-id` for a job that doesn't exist says "not found".
-- [x] 2026-12-06 `mk remote-inventory` can load a module before looking for an engine (`REMOTE_VASP_MODULE=vasp/6.3.0_amd`, and likewise for the other engines), and an engine it can't find says "not found on the remote PATH" instead of an empty reason. On QiMing it now finds VASP, CP2K and LAMMPS (PR #PR)
+- [x] 2026-12-06 `mk remote-inventory` can load a module before looking for an engine (`REMOTE_VASP_MODULE=vasp/6.3.0_amd`, and likewise for the other engines), and an engine it can't find says "not found on the remote PATH" instead of an empty reason. On QiMing it now finds VASP, CP2K and LAMMPS (PR #16)
   - Eval: on a cluster that provides engines as modules, the agent configures the module settings, and `mk remote-inventory` reports the engine paths, or a stated reason for each engine it can't find.
 - [x] 2026-12-05 `mk prepare --derived-from BUNDLE` links a prepared structure to the saved source bundle it was extracted from, after checking the bundle's artifact still matches its provenance (PR #10)
   - Eval: in a task that fetches from a source and prepares inputs, the prepare ledger entry lists the source entry's output (same path and sha256) among its inputs.
