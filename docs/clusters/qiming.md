@@ -68,8 +68,24 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 | LAMMPS 2022.6 (E5) | `module load lammps/2022.6_oneapi-e5` | `lmp_mpi` | For `v3-64`; CCSE's test job is `/share/apps/lammps/testjob/lammps-e5-2022.lsf`. Ran `eam/alloy` with the `econserve` thermo keyword on 2026-12-06 (task `cu-eam-md`: 864 atoms, 4 cores, 20 ps in 11 s, about 150 ns/day) |
 | Quantum ESPRESSO 7.3 | `module load qe/il-7.3_oneapi` | | |
 
-- **Not installed:** GPUMD, vaspkit, ASE and pymatgen.
-- **Available for building:** CUDA (up to 12.4), `python/anaconda3/2022.10` (Python 3.9), and Singularity 3.7. The login node can reach PyPI.
+- **Not installed:** GPUMD, vaspkit and pymatgen. ASE is only in the MACE runtime below.
+- **Available for building:** CUDA (up to 12.4), `python/anaconda3/2022.10` (Python 3.9), and Singularity 3.7. The system `python3` is 3.6.
+- **Downloads from the login node (2026-12-06):**
+  - Fast: PyPI, `repo.anaconda.com`, `conda.anaconda.org`, GitHub pages and `codeload.github.com`.
+  - Stall: GitHub release files, for example uv's tarball. A resumable `curl -C - --speed-limit 1000 --speed-time 30` in a retry loop got the 79 MB MACE checkpoint in about a minute.
+  - Time out: `huggingface.co`. `hf-mirror.com` answers.
+
+## Runtimes
+
+| Runtime | Python | Contents | Notes |
+| --- | --- | --- | --- |
+| `runtimes/mace-0.3.17-torch-2.15.0-cpu-py311` | `bin/python` in that folder | mace-torch 0.3.17, PyTorch 2.15.0+cpu, ASE 3.30.0, e3nn 0.4.4 | Built 2026-12-06 with the owner's approval, by `runtimes/tools/setup-mace-cpu.sh`. uv 0.13.13 came from its PyPI wheel and Python 3.11.18 from conda-forge (`runtimes/python/cpython-3.11`), because GitHub release downloads stall. Pinned in `requirements.lock`, described in `runtime.json`. Checked: imports only, with AVX512 on the login node. No model has been loaded or run. The login shell sets `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`, so `torch.load` unpickles fully (e3nn warns on import; seen 2026-12-06); check a checkpoint's sha256 before loading it |
+
+## Models
+
+| Checkpoint | Path under `/work/phy-qiurh/mk/models/` | Notes |
+| --- | --- | --- |
+| MACE-MP-0b3 medium | `mace/mace-mp-0b3-medium/mace_mp_0b3/mace-mp-0b3-medium.model` | Downloaded on 2026-12-06 from the `mace_mp_0b3` GitHub release (MIT). The size matches the release metadata. Upstream gives no checksum; ours is in `SHA256SUMS`, with the details in `manifest.json`. Read-only. Runs with the MACE runtime above. Not yet loaded or run |
 - Ask the owner before installing anything.
 - `.env` holds the module and executable settings, so `mk remote-inventory` finds VASP, CP2K and LAMMPS.
 
