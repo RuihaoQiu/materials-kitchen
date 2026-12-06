@@ -46,8 +46,7 @@ def submit(
         raise ValueError("the inputs have a POTCAR.spec; choose the library set with --potcar-set")
     host, run_dir = _host(), run_folder(task_id, attempt)
     compute.remote_run(host, f"mkdir -p {run_dir.rsplit('/', 1)[0]} && mkdir {run_dir}")
-    compute.copy_to(host, sorted(inputs.iterdir()), run_dir)
-    potcars = [_assemble_potcar(host, run_dir, inputs, spec, potcar_set) for spec in specs]
+    potcars = _stock_run_folder(host, run_dir, inputs, specs, potcar_set)
     script_dir = _relative(script.parent, inputs)
     output = compute.remote_run(host, f"cd {run_dir}/{script_dir} && bsub < {script.name}")
     submitted = JOB_SUBMITTED.search(output)
@@ -160,6 +159,18 @@ def run_folder(task_id: str, attempt: int) -> str:
     if not root:
         raise ValueError("set MATERIALS_REMOTE_ROOT to the remote folder that holds runs/")
     return f"{root}/runs/{task_id}/attempt-{attempt}"
+
+
+def _stock_run_folder(
+    host: str, run_dir: str, inputs: Path, specs: list[Path], potcar_set: str | None
+) -> list[dict[str, Any]]:
+    """Copy the inputs and build POTCARs; on failure remove the new run folder so a retry can start."""
+    try:
+        compute.copy_to(host, sorted(inputs.iterdir()), run_dir)
+        return [_assemble_potcar(host, run_dir, inputs, spec, potcar_set) for spec in specs]
+    except ValueError:
+        compute.remote_run(host, f"rm -r {run_dir}")
+        raise
 
 
 def _assemble_potcar(
