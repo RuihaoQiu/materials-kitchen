@@ -33,6 +33,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 - [ ] No `mk` command records an attempt's outcome: every ledger entry has `"result": null`, so whether an attempt passed its acceptance criteria lives only in `report.md` prose. (si-lattice-pbe)
 - [ ] `mk prepare` has no engine for a plain structure file used by a Python/ASE script (for an MLIP run). The chef copies another task's POSCAR into inputs by hand; the ledger links it to its origin only through an equal checksum. (si-mlip-check)
 - [ ] `mk preview` compares a job with queue-wide totals only (`v3-64`: 2036 free cores but 5213 pending jobs), so it can't say whether a 4-core, 15-minute job would start soon. (si-mlip-check)
+- [ ] `mk submit` uploads and records everything under `inputs/`, including `__pycache__/*.pyc` left by a local compile check; it doesn't skip caches or other junk files. (si-mlip-check)
+- [ ] Actual resource use isn't recorded: `mk status` shows the run time, but nothing writes it or the core-hours used to the ledger next to the submit's estimate, so the chef reads LSF's `.out` by hand to compare. (si-mlip-check)
 
 ### Agent
 
