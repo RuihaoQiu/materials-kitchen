@@ -12,14 +12,15 @@ The [concepts page](docs/CONCEPTS.md) explains the idea; [kitchen-concept.html](
 
 ## The brigade
 
-Four chefs share the kitchen. You talk to each one directly, in its own Claude Code session:
+Open this project in Claude Code (the desktop app or a plain `claude`) and you are talking to the head chef. It hands each task to a station chef, run as its subagent, brings every job to you for approval, and checks each result before telling you it is done. It never cooks, so its check is independent. Where the CLI works, you can also start any chef directly with `claude --agent NAME`.
 
-| Chef | Start with | Station |
+| Chef | Runs as | Station |
 | --- | --- | --- |
-| DFT chef | `claude --agent dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
-| MD chef | `claude --agent md-chef` | LAMMPS: equilibration, production runs, properties |
-| ML chef | `claude --agent ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and running potentials |
-| Taster | `claude --agent taster` | Reviews another chef's task when you ask; never cooks |
+| Head chef | your session | Your point of contact: splits orders into tasks, runs chains across stations, reviews results; never cooks |
+| DFT chef | subagent `dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
+| MD chef | subagent `md-chef` | LAMMPS: equilibration, production runs, properties |
+| ML chef | subagent `ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and running potentials |
+| Taster | subagent `taster` | A fresh reviewer with no other context, for results that matter most; never cooks |
 
 An order that crosses stations becomes a chain of tasks. For example, the DFT chef relaxes silicon with PBE (a = 5.4687 Å) and checks convergence. The ML chef then checks MACE-MP-0 against that value (+0.04 %) and hands the model to the MD chef.
 
@@ -40,7 +41,7 @@ Every step lands in the task's ledger, with checksums of every file. A failed ta
 uv sync --locked --all-extras   # shared environment, pinned by uv.lock
 cp .env.example .env            # API keys, cluster alias, remote folder
 uv run mk check                 # local checks, no network
-claude --agent dft-chef         # or any other chef
+claude                          # or open the folder in the Claude desktop app
 ```
 
 Settings, the cluster connection and what each engine needs are in [install and configure](docs/CONFIGURATION.md). Every `mk` command is in [commands](docs/COMMANDS.md).

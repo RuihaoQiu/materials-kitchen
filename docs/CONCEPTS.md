@@ -14,14 +14,15 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 
 ## The brigade
 
-The kitchen has several chefs. The owner talks to each one directly, in its own session, and each cooks only its own tasks.
+The kitchen has a head chef and several station chefs. The owner gives orders to the head chef, which is the default role of any session opened in this project (in the Claude desktop app or a plain `claude`). It splits them into tasks, hands each to a station chef as a subagent, brings every job to the owner for approval, and reviews each result before calling it done. The head chef never cooks, so its review stays independent of the cooking. Station chefs cook only their own tasks. Where the CLI works, the owner can also start any chef directly with `claude --agent NAME`.
 
-| Chef | Start with | Station |
+| Chef | Runs as | Station |
 | --- | --- | --- |
-| DFT chef | `claude --agent dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
-| MD chef | `claude --agent md-chef` | LAMMPS (GPUMD prepared only): equilibration, production runs, properties |
-| ML chef | `claude --agent ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and fitting potentials (MACE runs on CPU on QiMing) |
-| Taster | `claude --agent taster` | Reviews another chef's task when the owner asks; never cooks |
+| Head chef | any session in this project | Takes orders, runs chains of tasks across stations, passes on approvals, reviews results; never cooks |
+| DFT chef | subagent `dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
+| MD chef | subagent `md-chef` | LAMMPS (GPUMD prepared only): equilibration, production runs, properties |
+| ML chef | subagent `ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and fitting potentials (MACE runs on CPU on QiMing) |
+| Taster | subagent `taster` | A fresh reviewer with no other context, started by the head chef or the owner; never cooks |
 
 The briefs live in `.agents/agents/`; Claude Code finds them through the `.claude/agents` link. Every chef shares the same kitchen, house rules and ledger.
 

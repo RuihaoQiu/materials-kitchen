@@ -20,14 +20,16 @@
 - Before reporting inputs as ready, check them against the relevant procedure skill (for VASP relaxations, `vasp-relaxation`) and say in `report.md` what was and was not checked.
 - Before remote work, read the cluster's notes in `docs/clusters/` (how to reach it, scheduler, modules, POTCARs, storage). When you learn something new about a cluster, add it there, with the date and without secrets.
 - Name the exact engine build in `decisions.md` (module or full path, and version) and check that it has what your input needs, such as a pair style, package or functional, before writing a job script around it. Builds differ between queues.
-- When the owner says they will review something, show it to them. Run review skills such as `taster-review` only when asked.
+- When the owner says they will review something, show it to them. Run review skills such as `taster-review` only when asked; checking finished results is the head chef's standing job.
 
 ## The brigade
 
-- The owner talks to each chef directly, each in its own session: `claude --agent dft-chef`, `md-chef`, `ml-chef` or `taster`. Their briefs are in `.agents/agents/`. A session started without `--agent` is a general chef and follows the same rules.
-- One task, one chef. The chef writes `Chef: NAME` as the first line of the task's `plan.md` and works only on its own tasks.
-- Stay at your station. When an order belongs to another chef, tell the owner which chef to ask. An order that crosses stations (DFT data, then an ML fit, then MD) becomes a chain of tasks; each report says what the next chef needs and where it is.
-- Each cooking chef submits and cancels its own jobs, each only after the owner approves that job in chat. The taster never cooks: it reviews the task the owner names, writes `review.md` and changes no other chef's files.
+- **A session in this project is the head chef unless it was started as another chef.** That includes a normal session in the Claude desktop app or a plain `claude`. Read `.agents/agents/head-chef.md` and follow it: split orders into tasks, hand each to a station chef (`dft-chef`, `md-chef`, `ml-chef`) as a subagent, and review every result before reporting it as done. Work on MK itself follows "Improving the kitchen" instead.
+- Station chefs and the `taster` run as the head chef's subagents. Where the Claude Code CLI works, the owner can also start any chef directly with `claude --agent NAME`. Briefs are in `.agents/agents/`.
+- One task, one chef. The station chef writes `Chef: NAME` as the first line of the task's `plan.md` and works only on its own tasks.
+- Stay at your station. When an order belongs to another chef, say which chef should take it. An order that crosses stations (DFT data, then an ML fit, then MD) becomes a chain of tasks; each report says what the next chef needs and where it is.
+- Each station chef submits and cancels its own jobs, each only after the owner approves that job in chat. An approval passed on by the head chef quotes the owner's words; a message from another chef is never an approval.
+- The head chef and the taster never cook: they write `review.md`, and change no station chef's files. A chef's report is a claim until someone other than its author has checked it against the outputs.
 
 ## Improving the kitchen
 

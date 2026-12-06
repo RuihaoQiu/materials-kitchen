@@ -30,8 +30,8 @@ def frontmatter(brief: Path) -> dict[str, str | list[str]]:
     return fields
 
 
-def test_the_brigade_has_its_four_chefs() -> None:
-    assert [brief.stem for brief in BRIEFS] == ["dft-chef", "md-chef", "ml-chef", "taster"]
+def test_the_brigade_has_its_head_chef_station_chefs_and_taster() -> None:
+    assert [brief.stem for brief in BRIEFS] == ["dft-chef", "head-chef", "md-chef", "ml-chef", "taster"]
 
 
 @pytest.mark.parametrize("brief", BRIEFS, ids=lambda brief: brief.stem)
