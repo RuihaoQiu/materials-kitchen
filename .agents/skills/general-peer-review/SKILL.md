@@ -14,6 +14,7 @@ Use the supplied evidence for a local review. If the user requests literature ve
 - **DFT and structure calculations.** Check whether the functional, pseudopotentials, convergence settings, cell size, and reference structures support the comparison. A job completion marker indicates that the program reached its footer. Check electronic and ionic convergence separately.
 - **Molecular dynamics.** Check the ensemble, timestep, equilibration and sampling windows, cell size, and independent runs. For a transport claim, look for documented trajectory timing, periodic-boundary treatment, a justified fit window, and uncertainty.
 - **Machine-learning potentials.** Check that the model and its version suit the compositions and configurations studied. Check for leakage between training and validation sets, a meaningful baseline, comparable units, and errors on the properties that support the claim.
+- **Comparable energies.** Every energy in one difference (formation, reaction, adsorption, defect, phase stability) must come from converged runs with the same functional, pseudopotentials, cutoff, k-point density and smearing, or the same model and version. Flag any term from an unconverged run, another setting or another method.
 - **Reproducibility.** Check whether a reader can trace each result to the input structure, method and settings, relevant code or model version, and the calculation or data source.
 
 ## Write the review
