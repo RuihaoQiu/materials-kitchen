@@ -4,40 +4,28 @@
 
 The local MACE-MP-0 Small checkpoint was removed after this decision. Its ignored historical manifest records the removal; the model has not been copied to or downloaded on a remote server.
 
-This document proposes the remote layout and setup workflow. It does not describe an already connected server or an implemented inference service. MK currently has metadata discovery/selection plans and read-only SSH/scheduler adapters. Remote download, installation and inference workers still require implementation and verification after access is provided.
+**Layout decision (2026-12-06): the Mac keeps knowledge and records, the cluster keeps anything heavy or licensed and does the running.**
 
-## Recommended layout
+| Where | What |
+| --- | --- |
+| Mac, in the repository | MK's code, skills (`.agents/skills/`), docs including one page per cluster (`docs/clusters/`), `.env` |
+| Mac, in ignored `.kitchen/` | Tasks (plan, decisions, report, ledger), saved source bundles, model metadata and selection plans, small collected outputs |
+| Cluster, under `MATERIALS_REMOTE_ROOT` | Licensed libraries, model weights, runtimes and runs |
 
-Use an approved persistent filesystem on the server, with a separate scratch location for temporary job data if the cluster provides one. The path below is illustrative:
+MK runs on the Mac and drives the cluster over SSH, so the cluster holds no copy of MK's code. On QiMing the root is `/work/phy-qiurh/mk` ([cluster notes](clusters/qiming.md)):
 
 ```text
-<remote-storage>/materials-kitchen/
-  code/                         # Git checkout of MK
-  models/
-    mace/
-      mace-mp-0-small/
-        <checkpoint-revision>/
-          checkpoint.model
-          manifest.json
-          SHA256SUMS
-          license-and-source/
-  runtimes/
-    <runtime-id>/
-      environment/              # Python environment, or a container reference
-      runtime.json              # Python/framework/CUDA/build details
-      dependency-lock/
-      check-evidence/
-  runs/
-    <run-id>/
-      request.json
-      inputs/
-      outputs/
-      logs/
-      provenance.json
-  cache/                        # Package/build caches, separate from model registry
+<MATERIALS_REMOTE_ROOT>/
+  library/
+    potcars/<set>/<element>/POTCAR   # licensed; counted by name, never read by MK
+  models/<family>/<name>/<revision>/  # checkpoint, manifest.json, SHA256SUMS; read-only once checked
+  runtimes/<runtime-id>/              # Python environment or GPUMD build, runtime.json, lock
+  runs/<task>/attempt-N/              # inputs, job script, outputs, logs
 ```
 
-Checkpoint directories are versioned, checksum-identified and treated as read-only after verification. Runtime installations and job outputs do not live inside them. Git stores setup specifications and runtime/adapter code, while large weights, environments, datasets and results remain outside Git.
+Today MK uses `library/potcars` (the `vasp-potcar` source counts POTCARs there over SSH when `VASP_PP_PATH` is unset). `models/`, `runtimes/` and `runs/` exist but nothing writes to them yet: downloads, runtime installation, job submission and inference still need implementing and verifying, each with the owner's approval.
+
+Checkpoint folders are versioned, checksum-identified and treated as read-only after verification. Runtimes and run outputs never live inside them. Git keeps setup specifications and adapter code; weights, environments, datasets and results stay out of Git.
 
 ## Runtime granularity
 
@@ -85,13 +73,9 @@ Each job should specify the input checksum, model checksum, runtime ID, requeste
 
 Checkpoint-loading checks deserialize model data and must use a reviewed source and compatible loader. Loading, inference, MD and training are not performed by model repository browsing commands.
 
-## Access details needed next
+## Connected clusters
 
-- Approved SSH alias or host/user/port, plus jump-host/VPN requirements and trusted host-key fingerprint.
-- Local SSH-agent/key configuration, or the corresponding Cloud environment authentication setup; private-key contents stay out of chat and Git.
-- Remote persistent storage and scratch paths, scheduler/partition policy, GPU/driver details, and relevant installed modules or containers.
-
-Once access is supplied, inspect the actual host before choosing exact runtime versions or installing software.
+Access, scheduler, modules and storage for each connected cluster are in `docs/clusters/`. Inspect the actual host before choosing exact runtime versions or installing anything.
 
 ## References
 

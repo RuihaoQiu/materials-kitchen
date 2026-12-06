@@ -42,6 +42,7 @@ cp .env.example .env
 | `MATERIALS_UPLOAD_DIR` | Upload folder; defaults to `uploads/` under the storage root |
 | `MATERIALS_STORAGE_ROOT` | Artifact storage root; defaults to `.kitchen/` in the repository |
 | `MATERIALS_COMPUTE_SSH` | SSH config alias or `user@host` for read-only remote checks |
+| `MATERIALS_REMOTE_ROOT` | Absolute folder on the remote host for MK's `library/` (POTCARs in `library/potcars/<set>/<element>/POTCAR`), `models/`, `runtimes/` and `runs/`. With no `VASP_PP_PATH`, POTCARs are counted there over SSH |
 | `VASP_EXECUTABLE`, `CP2K_EXECUTABLE`, `LAMMPS_EXECUTABLE`, `GPUMD_EXECUTABLE` | Engine command names for this host's inventory |
 | `REMOTE_VASP_EXECUTABLE` (and `REMOTE_` for each engine above) | Engine command names on the remote host |
 | `REMOTE_VASP_MODULE` (and `REMOTE_CP2K_MODULE`, ...) | Module to load before looking for that engine on the remote host, e.g. `vasp/6.3.0_amd` |

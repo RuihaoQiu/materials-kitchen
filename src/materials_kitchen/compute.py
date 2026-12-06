@@ -23,6 +23,33 @@ SCHEDULERS = {
 }
 
 
+POTCAR_LIBRARY = "library/potcars"
+
+
+def remote_root():
+    """The approved remote folder that holds MK's library, models, runtimes and runs."""
+    root = config.setting("MATERIALS_REMOTE_ROOT")
+    unsafe = root and (not root.startswith("/") or ".." in root.split("/"))
+    if unsafe or (root and not PLAIN_NAME.fullmatch(root)):
+        raise ValueError("MATERIALS_REMOTE_ROOT must be an absolute path without shell syntax")
+    return root
+
+
+def remote_potcar_check():
+    """Count POTCARs in the remote library by name only; their licensed contents are never read."""
+    host = config.setting("MATERIALS_COMPUTE_SSH")
+    if not host:
+        return {"status": "pending", "evidence": "configure MATERIALS_COMPUTE_SSH"}
+    library = f"{remote_root()}/{POTCAR_LIBRARY}"
+    result = remote_read(host, ["bash", "-c", f"ls -d {library}/*/*/POTCAR | wc -l"])
+    if result.get("status") != "verified read-only":
+        return {"status": "failed", "evidence": result.get("reason") or "remote listing failed"}
+    count = int(result["rows"][0])
+    if not count:
+        return {"status": "pending", "evidence": f"no POTCARs under {library}/<set>/<element>/"}
+    return {"status": "verified remote directory", "evidence": f"{count} POTCARs under {library}"}
+
+
 def plain_name(value, what):
     if value.startswith("-") or not PLAIN_NAME.fullmatch(value):
         raise ValueError(f"remote {what} must be a plain name or path")
