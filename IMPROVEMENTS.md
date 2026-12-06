@@ -31,6 +31,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 - [ ] The NIST connector saves IPR pages as raw HTML; the computed reference properties (a0, E_coh, Cij) needed for acceptance criteria can only be pulled out by ad-hoc parsing. (cu-eam-md)
 - [ ] `mk attempt new` can't correct its `--change` text once written. Attempt 4's says `-W 0:15`, but the job was submitted with `-W 0:05`; the fix can only be a note in `decisions.md`, and the ledger keeps the wrong text. (si-lattice-pbe)
 - [ ] No `mk` command records an attempt's outcome: every ledger entry has `"result": null`, so whether an attempt passed its acceptance criteria lives only in `report.md` prose. (si-lattice-pbe)
+- [ ] `mk prepare` has no engine for a plain structure file used by a Python/ASE script (for an MLIP run). The chef copies another task's POSCAR into inputs by hand; the ledger links it to its origin only through an equal checksum. (si-mlip-check)
+- [ ] `mk preview` compares a job with queue-wide totals only (`v3-64`: 2036 free cores but 5213 pending jobs), so it can't say whether a 4-core, 15-minute job would start soon. (si-mlip-check)
 
 ### Agent
 
