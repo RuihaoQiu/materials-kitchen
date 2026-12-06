@@ -110,7 +110,7 @@ Scaffolds need scientific settings and compatible libraries before use. `inspect
 
 ## Remote engines
 
-Model weights and scientific execution are remote-only; see [remote runtime organization](docs/REMOTE-RUNTIMES.md). No remote engine or model runtime is connected yet.
+Model weights and scientific execution are remote-only; see [remote runtime organization](docs/REMOTE-RUNTIMES.md). The first cluster, CCSE QiMing (LSF), is connected for read-only checks; see [cluster notes](docs/clusters/qiming.md). MK can't submit jobs yet.
 
 | Component | Adapter available now | Needed before research use |
 | --- | --- | --- |

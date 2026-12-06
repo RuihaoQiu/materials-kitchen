@@ -1,0 +1,64 @@
+# QiMing v2.0 (SUSTech CCSE)
+
+What the agent found on the owner's first cluster, checked read-only on 2026-12-06. Recheck anything a task depends on, since modules, queues and limits change. No secrets belong here.
+
+Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands run on the login node.
+
+## Reaching it
+
+- Login nodes are `172.18.6.10`–`12`, port `18188`, on SUSTech's internal network. The owner's SSH alias is `qiming` (`172.18.6.10`), and `.env` has `MATERIALS_COMPUTE_SSH=qiming`.
+- Off campus, the route is the **EasyConnect** VPN. While it is on:
+  - disconnect aTrust, another organization's VPN, which routes all of `172.0.0.0/9` into its own tunnel;
+  - turn off FlClash's TUN mode, which blocks EasyConnect's own server.
+- Check the route with `route -n get 172.18.6.10`. It is working when the interface is a `utun` tunnel, not `en0`.
+- **Login:** the server offers only `password` and `gssapi`, not `publickey`. The owner's key is in `authorized_keys`, but it is unused until CCSE enables key login.
+- **Sessions:** the owner opens a shared connection with `ssh -fN qiming` (`ControlPersist 12h`). Check it with `ssh -O check qiming`. If it is closed, ask the owner to open it. Never ask for, type or store the password.
+- The server's SSH is older and prints a "post-quantum key exchange" warning; it is harmless.
+
+## Scheduler
+
+- **LSF:** IBM Spectrum LSF 10.1 (`bsub < job.lsf`, `bjobs`, `bkill`, `bqueues`). `.env` has `MATERIALS_SCHEDULER=lsf`.
+- `bqueues -u phy-qiurh` lists the queues the owner may use. Queue load changes by the hour: on 2026-12-06, `38` had about 900 jobs waiting while `52` and `9654` had almost none.
+- **Run limits:** most queues allow 336 h. Check a queue with `bqueues -l QUEUE | grep RUNLIMIT -A1`.
+- **Fees** differ by queue: <https://hpc.sustech.edu.cn/business/chargingstandard.html>. The owner chooses the queue and the budget.
+- **Job script examples:** `/share/examples/exam1`–`exam4`. CCSE's VASP template is `/share/apps/vasp/vasp.6.3.0_amd/amd.7773x.lsf`:
+  ```sh
+  #BSUB -q 73x
+  #BSUB -n 128
+  #BSUB -R "span[ptile=128]"
+  module load vasp/6.3.0_amd
+  cd $LS_SUBCWD
+  mpirun -np 128 /share/apps/vasp/vasp.6.3.0_amd/bin/vasp_gam > $LSB_JOBID.log 2>&1
+  ```
+  Use `vasp_std` for a k-point mesh; `vasp_gam` is Γ-only.
+
+## Engines
+
+| Engine | Load | Executable | Notes |
+| --- | --- | --- | --- |
+| VASP 6.3.0 | `module load vasp/6.3.0_amd` | `vasp_std`, `vasp_gam`, `vasp_ncl` | Built for AMD EPYC: queues `73x`, `63`, `52` |
+| VASP, other builds | none; use the full path | `/share/apps/vasp/<build>/bin/` | `vasp.6.3.0_IceLake` (queue `38`), `-e5` and `-e7` (Xeon E5/E7 queues), `-vtst197-*`, `6.3.2_gpu` |
+| CP2K 2024.1 | `module load cp2k/2024.1_oneapi-il` | `cp2k.psmp` | Also 9.1 and 2023.1. Basis and potential files are in `/share/apps/cp2k/<build>/data/` |
+| LAMMPS 2022.6 | `module load lammps/2022.6_oneapi-il` | `lmp_mpi` | Packages include MANYBODY, KSPACE, REAXFF, ML-QUIP, KIM and PYTHON. No ML-PACE, ML-SNAP or NEP |
+| Quantum ESPRESSO 7.3 | `module load qe/il-7.3_oneapi` | | |
+
+- **Not installed:** GPUMD, vaspkit, ASE and pymatgen.
+- **Available for building:** CUDA (up to 12.4), `python/anaconda3/2022.10` (Python 3.9), and Singularity 3.7. The login node can reach PyPI.
+- Ask the owner before installing anything.
+- `.env` holds the module and executable settings, so `mk remote-inventory` finds VASP, CP2K and LAMMPS.
+
+## POTCARs
+
+- **Location:** the group's PBE library is copied to `/work/phy-qiurh/vasp/potpaw_PBE` (334 elements). The source is `/work/phy-huangj/app/VASP_pseudopotentials/PAW_PBE`, in the same group, `phy-zhangwq`.
+- The only other POTCARs are the testsuite copies inside the VASP builds; they are not a library.
+- **Which release:** not established. For example, `Ti_sv` is `PAW_PBE Ti_sv 26Sep2005`. Quote the TITEL lines in `decisions.md`.
+- **MK doesn't see them yet:** `VASP_PP_PATH` only checks folders on the local machine.
+
+## Storage
+
+| Path | Use |
+| --- | --- |
+| `/work/phy-qiurh` | Home. In the group quota (`phy-zhangwq`, about 24 of 27 TB used on 2026-12-06). Check with `mmlsquota -g phy-zhangwq --block-size auto` |
+| `/scratch` | For running jobs. Files are deleted after 8 days. `/scratch/phy-qiurh` doesn't exist yet |
+
+Don't run calculations on the login node.

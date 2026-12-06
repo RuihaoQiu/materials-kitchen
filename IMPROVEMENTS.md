@@ -12,6 +12,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 - [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
 - [ ] No cooking commands: MK can't submit, watch, collect or cancel a job. Build `mk submit`, `status`, `collect` and `cancel` for LSF (and Slurm), with the budget check and ledger records; each submit and cancel stops for the owner's approval. (Cluster setup, 2026-12-06)
+- [ ] MK can only check POTCARs on the local machine (`VASP_PP_PATH`), but they live on the cluster (on QiMing, `/work/phy-qiurh/vasp/potpaw_PBE`), so `vasp-potcar` always shows "pending". Add a remote POTCAR folder setting, checked over SSH for presence and TITEL only, and use it when submit assembles a POTCAR. (Kitchen check, 2026-12-06)
 - [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it.
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
@@ -23,7 +24,6 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Agent
 
-- [ ] What the agent learned about the first cluster (VPN and shared SSH connection, LSF, which VASP build suits which queue, where CP2K data lives, missing POTCARs, GPUMD and vaspkit) is only in a chat. Write `docs/clusters/qiming.md`, without secrets, so the next session doesn't rediscover it. (Cluster setup, 2026-12-06)
 - [ ] Lessons don't carry across tasks. Something learned in one task (for example, which functional suits a material) is lost unless it is written into a skill or doc. Design a reviewed way to keep lessons, each citing the task it came from.
 
 ## Done
@@ -44,6 +44,9 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
   - Eval: on a host with network access and `MP_API_KEY` set, a fresh `mk source-report` gives `mp`, `nomad` and `aflow` a probed status (verified, pending or failed), never "not checked".
 
 ### Agent
+
+- [x] 2026-12-06 What the agent learned while connecting the first cluster now lives in `docs/clusters/qiming.md`: VPN and shared SSH connection, LSF and queues, which VASP build suits which queue, CP2K data, the POTCAR copy, missing software, and storage. `AGENTS.md` tells the agent to read a cluster's notes before remote work and to add to them (PR #17)
+  - Eval: in a new session, before its first remote command on QiMing, the agent reads the cluster notes, checks the shared connection rather than asking for a password, and loads modules from the notes rather than rediscovering them.
 
 Found in task batio3-tetragonal-relax, where the agent picked the engine without asking, set `EDIFFG < 0` with `ISIF = 3` without planning a stress check, quoted literature values from memory without sources, wrote no acceptance criteria, and ran a review skill when the owner wanted to review the settings themselves.
 

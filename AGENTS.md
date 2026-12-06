@@ -17,6 +17,7 @@
 - Write acceptance criteria in the task's `plan.md` before preparing inputs: what result counts as done, with numbers where possible.
 - Give every choice in `decisions.md` a reason and evidence: a source (paper, database record, documentation, an earlier task) or "unverified" for a value recalled from memory. Never present a remembered value as checked.
 - Before reporting inputs as ready, check them against the relevant procedure skill (for VASP relaxations, `vasp-relaxation`) and say in `report.md` what was and was not checked.
+- Before remote work, read the cluster's notes in `docs/clusters/` (how to reach it, scheduler, modules, POTCARs, storage). When you learn something new about a cluster, add it there, with the date and without secrets.
 - When the owner says they will review something, show it to them. Run review skills such as `general-peer-review` only when asked.
 
 ## Improving the kitchen
