@@ -1,0 +1,43 @@
+---
+name: vasp-bands
+description: Plan and accept a VASP band-structure or density-of-states calculation - the self-consistent step, the non-self-consistent step on a k-path or a dense mesh, smearing, band count, projections, and reading the gap and Fermi level correctly. Use when a task asks for bands, a DOS, projected DOS or a band gap from VASP.
+---
+
+# VASP band structures and densities of states
+
+## The two-step workflow (semilocal functionals)
+
+1. **Self-consistent run** on a uniform k-mesh, converged as for a static calculation, writing the charge density (`LCHARG = .TRUE.`).
+2. **Non-self-consistent run** that reads that density (`ICHARG = 11`) and only diagonalises at new k-points: a path through the Brillouin zone for bands, or a denser uniform mesh for a DOS.
+
+Everything except the k-points, the band count and the output switches must be the same in step 2: structure, functional, U values, pseudopotentials, ENCUT, PREC, spin settings. A density from different settings gives a band structure that looks plausible and is wrong.
+
+**Hybrid functionals and meta-GGAs** cannot use `ICHARG = 11` in the usual way. The common route is one self-consistent run whose KPOINTS file contains the uniform mesh plus the path points with zero weight. Plan for its cost: every zero-weight point is included in the calculation.
+
+## Band structure
+
+- **The path depends on the cell convention.** Path generators (Setyawan–Curtarolo, Hinuma/SeeK-path and others) assume a standardised cell. Use the path for the cell you actually run, or standardise the cell first and record which convention you used. A path for a different setting of the same structure labels the wrong points.
+- **Band count.** Raise NBANDS when you need conduction bands; the default may give only a few above the gap.
+- **Smearing.** Use Gaussian smearing with a small SIGMA in the path step. The tetrahedron method needs a uniform mesh and does not work on a path.
+
+## Density of states
+
+- **Denser mesh than the self-consistent step.** The DOS converges slower than the energy. Check that peaks do not move or split when the mesh grows.
+- **Tetrahedron method** (`ISMEAR = -5`) gives a sharp DOS on a uniform mesh. With Gaussian smearing, SIGMA broadens every feature; state the width when you plot.
+- **Energy grid.** Set the energy range and the number of points (NEDOS) so the region you care about has enough resolution.
+- **Projections.** Projected DOS and band character need LORBIT. The projections onto atom-centred spheres are approximate and do not add up to the total; read them as character, not as charges.
+
+## Reading the results
+
+- **Fermi level.** Take it from the self-consistent run. In the non-self-consistent step it is recomputed from the new k-points only, which is wrong on a path and can be off on a sparse mesh.
+- **Band gap.** Find the band edges from the eigenvalues over all k-points, and say whether the gap is direct or indirect and where the edges are. A path can miss the true edge if it lies off the path; check against the uniform mesh too. A gap read from a smeared DOS is not reliable.
+- **Semilocal functionals underestimate gaps**, often by a large fraction. Say so when you report a PBE gap, and do not compare it with experiment as if it were a prediction.
+- **Spin-polarised systems** have bands for each spin channel; report both. With spin–orbit coupling, the bands are no longer labelled by spin.
+
+## Acceptance
+
+- Step 1 converged electronically (EDIFF reached, not NELM) and finished.
+- Step 2 read the density from step 1 (check for the message that the charge density was read), and its settings match step 1 apart from k-points, bands and output.
+- The Fermi level and gap are taken as above, and the DOS is converged in the mesh for the features you report.
+
+[VASP wiki: ICHARG](https://www.vasp.at/wiki/index.php/ICHARG) · [Band-structure calculation](https://www.vasp.at/wiki/index.php/Band-structure_calculation_using_density-functional_theory) · [LORBIT](https://www.vasp.at/wiki/index.php/LORBIT) · [ISMEAR](https://www.vasp.at/wiki/index.php/ISMEAR)
