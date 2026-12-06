@@ -1,0 +1,117 @@
+# Commands
+
+Every command runs as `uv run mk ...` and prints JSON. A `pending` or `failed` status exits with code 1; invalid options or missing configuration exit with code 2.
+
+## Work as a task
+
+A task is the recipe: its goal, the chef's notes, numbered attempts and an append-only ledger of every action run with `--task`.
+
+```sh
+uv run mk task new sio2-polymorphs --goal "Compare SiO2 polymorph energies"
+uv run mk source mp --param formula=SiO2 --param _limit=5 --save --task sio2-polymorphs
+uv run mk prepare vasp structure.cif --derived-from BUNDLE --task sio2-polymorphs  # into attempts/1/inputs/vasp
+uv run mk attempt record sio2-polymorphs .kitchen/tasks/sio2-polymorphs/attempts/1/inputs  # files you wrote
+uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
+uv run mk task show sio2-polymorphs
+```
+
+Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. `--derived-from` names the saved source bundle a structure file was extracted from, so the ledger links the prepared input back to its source record; MK refuses a bundle whose artifact no longer matches its provenance. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
+
+## Retrieve data
+
+`mk source ID` without options runs a small readiness probe. Add parameters for a real query and `--save` to keep the response with its provenance:
+
+```sh
+uv run mk source mp --param formula=SiO2 --param deprecated=false --param _limit=10 \
+  --param _fields=material_id,formula_pretty,symmetry,nsites,structure --save
+```
+
+This retrieves at most ten existing records; it does not rank stability or establish distinct polymorphs. The output names the saved bundle: its `artifact` file holds the raw response, and `provenance.json` records the source, identifier, time, size and SHA-256. Preserve returned identifiers and units in anything derived from it.
+
+```sh
+uv run mk source nomad --save
+uv run mk source mptrj --url https://api.figshare.com/v2/articles/23713842 --save
+uv run mk source uploads --file my-structure.cif --save
+```
+
+- `--param KEY=VALUE` passes source-specific API parameters; providers differ in filters and pagination.
+- `--url` selects another artifact on the source's own hosts. Credentialed sources (MP, ICSD) accept only their configured endpoint.
+- Responses are capped at **2 MiB**, use HTTPS with inherited proxy/CA settings, and never follow redirects. Large datasets and model weights need a separate, reviewed download.
+
+`uv run mk source-report` probes every public source, saves small samples and writes `provenance/source-connections.json` under the storage root. Read the per-source statuses: completing the run does not mean every source passed.
+
+## Browse pretrained models
+
+```sh
+uv run mk models repos
+uv run mk models browse mace --limit 3
+uv run mk models plan mace --tag RELEASE_TAG --asset EXACT_ASSET_NAME --save
+```
+
+These fetch repository metadata only from the official MACE, CHGNet, SevenNet and GPUMD/NEP repositories. A saved plan records an exact selection; it never downloads weights or runs a model. See [model repositories](MODEL-REPOSITORIES.md).
+
+## Prepare inputs and inspect outputs
+
+```sh
+uv run mk prepare vasp structure.extxyz prepared/vasp-run   # structure + draft template
+uv run mk inspect-output vasp OUTCAR
+uv run mk inspect-nep nep.txt
+uv run mk fetch-pinned                                      # pinned CP2K basis/potentials, NEP listing
+```
+
+Scaffolds need scientific settings and compatible libraries before use. `inspect-output` reads the whole output, however large, and reports whether the engine's completion marker appears; a completion marker does not establish convergence or valid results. To read the facts in a VASP OUTCAR, the agent searches it with `grep` using the `vasp-outcar` skill.
+
+## Cook on the cluster
+
+```sh
+uv run mk queues                                             # free capacity per LSF queue
+uv run mk preview si-lattice-pbe .kitchen/tasks/si-lattice-pbe/attempts/1/inputs/vasp/job.lsf
+uv run mk submit si-lattice-pbe .kitchen/tasks/si-lattice-pbe/attempts/1/inputs/vasp/job.lsf --potcar-set potpaw_PBE
+uv run mk status si-lattice-pbe
+uv run mk collect si-lattice-pbe vasp/OUTCAR vasp/OSZICAR
+```
+
+The chef writes the job script; the owner picks the queue and time after seeing `mk queues` and the chef's estimate, and approves each `submit` and `cancel` in chat. Each attempt runs in its own folder, `runs/TASK/attempt-N/` under `MATERIALS_REMOTE_ROOT`.
+
+## All commands
+
+| Command | Purpose |
+| --- | --- |
+| `mk catalog` | Sources, engine backends and model repositories with their settings |
+| `mk source ID [--param K=V] [--url URL] [--file NAME] [--save]` | Probe or query a source, or read a file from a configured folder |
+| `mk source-report` | Probe all public sources and write a connection report |
+| `mk models repos` / `browse REPO` / `plan REPO ... [--save]` | Model repository metadata and selection plans |
+| `mk init` | Create the storage layout |
+| `mk task new ID [--goal TEXT]` / `task show ID` | Create a task with attempt 1 / summarize its attempts |
+| `mk attempt new TASK --change TEXT --reason TEXT [--from N]` | Recook: a new attempt derived from an earlier one |
+| `mk attempt record TASK PATH... [--attempt N]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums |
+| `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
+| `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
+| `mk inventory` / `remote-inventory` | Engine visibility on this host / the cluster |
+| `mk scheduler [--job-id ID]` | Read-only Slurm partition or LSF queue list, or one job's status |
+| `mk queues` | Free nodes and cores, waiting jobs and run limit of every LSF queue open to the account |
+| `mk preview TASK SCRIPT` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity, with warnings; changes nothing |
+| `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. LSF only; needs the owner's approval |
+| `mk status TASK` / `mk cancel TASK` | Scheduler state of the attempt's job / kill it (cancel needs the owner's approval) |
+| `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums |
+| `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--derived-from BUNDLE]` | Write a structure and draft input scaffold |
+| `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
+
+`source --save`, `prepare` and `inspect-*` accept `--task ID [--attempt N]` to record the action in that task's ledger.
+
+## Storage
+
+Artifacts live under the storage root (`.kitchen/` by default, ignored by Git):
+
+| Directory | Contents |
+| --- | --- |
+| `raw/` | Original retrieved files as bundles with `provenance.json` |
+| `prepared/` | Converted structures, input scaffolds and transformation records |
+| `models/` | Model selection plans; checkpoint weights stay on remote servers |
+| `results/` | Outputs and reports |
+| `tasks/` | Recipes: goal, notes, attempts and the action ledger |
+| `provenance/` | Connection reports and evidence |
+| `cache/` | Disposable tooling cache |
+| `uploads/` | Default upload folder (create it before use) |
+
+Git holds the code, dependency lock, empty credential template and tests. It never holds credentials, environments, downloaded data or model artifacts.
