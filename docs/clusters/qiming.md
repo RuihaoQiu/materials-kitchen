@@ -14,12 +14,14 @@ Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands r
 - **Login:** the server offers only `password` and `gssapi`, not `publickey`. The owner's key is in `authorized_keys`, but it is unused until CCSE enables key login.
 - **Sessions:** the owner opens a shared connection with `ssh -fN qiming` (`ControlPersist 12h`). Check it with `ssh -O check qiming`. If it is closed, ask the owner to open it. Never ask for, type or store the password.
 - The server's SSH is older and prints a "post-quantum key exchange" warning; it is harmless.
+- **Copying folders:** OpenSSH 9+ `scp` uses SFTP by default, and this server then cannot create subfolders ("realpath … No such file"). MK copies with `scp -O`; do the same for any manual copy (found 2026-12-06, fixed in PR #22).
 
 ## Scheduler
 
 - **LSF:** IBM Spectrum LSF 10.1 (`bsub < job.lsf`, `bjobs`, `bkill`, `bqueues`). `.env` has `MATERIALS_SCHEDULER=lsf`.
 - `bqueues -u phy-qiurh` lists the queues the owner may use. Queue load changes by the hour: on 2026-12-06, `38` had about 900 jobs waiting while `52` and `9654` had almost none.
-- **Run limits:** most queues allow 336 h. Check a queue with `bqueues -l QUEUE | grep RUNLIMIT -A1`.
+- **Run limits:** most queues allow 336 h; `v3-64` showed 1440 h in `mk queues` on 2026-12-06. Check a queue with `bqueues -l QUEUE | grep RUNLIMIT -A1`.
+- **CPU labels:** LSF reports host model `Intel_E5` even for the EPYC 9654 node (found by md-chef, 2026-12-06), so the label doesn't tell you the CPU.
 - **Fees** differ by queue: <https://hpc.sustech.edu.cn/business/chargingstandard.html>. The owner chooses the queue and the budget.
 - **Job script examples:** `/share/examples/exam1`–`exam4`. CCSE's VASP template is `/share/apps/vasp/vasp.6.3.0_amd/amd.7773x.lsf`:
   ```sh
@@ -34,7 +36,7 @@ Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands r
 
 ### Running with MK on v3-64
 
-The owner picks the queue and time for each job after seeing `mk queues` and the agent's estimate; `v3-64` is often a good fit for small VASP jobs because it usually has many idle nodes (174 of 220 on 2026-12-06). Its nodes are Xeon E5 v3, 24 cores and 64 GB each. The VASP build for them is `vasp.6.3.0-e5`, which has no module; load the three modules from CCSE's own `v3-64` test (`/share/apps/vasp/vasp.6.3.0-e5/vasp_test/test_e5.lsf`). With them every library resolves. CCSE's test ran SCF steps but has no completion marker, so the first finished run on this build is still to come.
+The owner picks the queue and time for each job after seeing `mk queues` and the agent's estimate; `v3-64` is often a good fit for small VASP jobs because it usually has many idle nodes (174 of 220 on 2026-12-06). Its nodes are Xeon E5 v3, 24 cores and 64 GB each. The VASP build for them is `vasp.6.3.0-e5`, which has no module; load the three modules from CCSE's own `v3-64` test (`/share/apps/vasp/vasp.6.3.0-e5/vasp_test/test_e5.lsf`). With them every library resolves. The first MK runs on this build finished normally on 2026-12-06 (task `si-lattice-pbe`, attempts 2 and 3: 2-atom Si, 24 cores, about 5 s of VASP time and 10–15 s in LSF).
 
 The agent writes the job script into the attempt's inputs, next to INCAR. MK only reads `-q`, `-n` and `-W`, and requires all three:
 
@@ -62,7 +64,8 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 | VASP 6.3.0 | `module load vasp/6.3.0_amd` | `vasp_std`, `vasp_gam`, `vasp_ncl` | Built for AMD EPYC: queues `73x`, `63`, `52` |
 | VASP, other builds | none; use the full path | `/share/apps/vasp/<build>/bin/` | `vasp.6.3.0_IceLake` (queue `38`), `-e5` and `-e7` (Xeon E5/E7 queues), `-vtst197-*`, `6.3.2_gpu` |
 | CP2K 2024.1 | `module load cp2k/2024.1_oneapi-il` | `cp2k.psmp` | Also 9.1 and 2023.1. Basis and potential files are in `/share/apps/cp2k/<build>/data/` |
-| LAMMPS 2022.6 | `module load lammps/2022.6_oneapi-il` | `lmp_mpi` | Packages include MANYBODY, KSPACE, REAXFF, ML-QUIP, KIM and PYTHON. No ML-PACE, ML-SNAP or NEP |
+| LAMMPS 2022.6 | `module load lammps/2022.6_oneapi-il` | `lmp_mpi` | IceLake build, for queue `38`. Packages include MANYBODY, KSPACE, REAXFF, ML-QUIP, KIM and PYTHON. No ML-PACE, ML-SNAP or NEP |
+| LAMMPS 2022.6 (E5) | `module load lammps/2022.6_oneapi-e5` | `lmp_mpi` | For `v3-64`; CCSE's test job is `/share/apps/lammps/testjob/lammps-e5-2022.lsf`. Ran `eam/alloy` with the `econserve` thermo keyword on 2026-12-06 (task `cu-eam-md`: 864 atoms, 4 cores, 20 ps in 11 s, about 150 ns/day) |
 | Quantum ESPRESSO 7.3 | `module load qe/il-7.3_oneapi` | | |
 
 - **Not installed:** GPUMD, vaspkit, ASE and pymatgen.
@@ -74,7 +77,7 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 
 - **Location:** the group's PBE library is copied to `/work/phy-qiurh/mk/library/potcars/potpaw_PBE` (334 folders, 332 with a POTCAR). The source is `/work/phy-huangj/app/VASP_pseudopotentials/PAW_PBE`, in the same group, `phy-zhangwq`.
 - The only other POTCARs are the testsuite copies inside the VASP builds; they are not a library.
-- **Which release:** not established. For example, `Ti_sv` is `PAW_PBE Ti_sv 26Sep2005`. Quote the TITEL lines in `decisions.md`.
+- **Which release:** not established. For example, `Ti_sv` is `PAW_PBE Ti_sv 26Sep2005` and `Si` is `PAW_PBE Si 05Jan2001`. Quote the TITEL lines in `decisions.md`; `mk submit` records them.
 - `mk source-report` and `mk check --online` count them over SSH (`vasp-potcar`), by name only.
 
 ## Storage

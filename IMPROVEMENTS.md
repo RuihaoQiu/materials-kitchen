@@ -12,7 +12,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 - [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
 - [ ] `mk submit` and `mk cancel` support LSF only. Add Slurm (`#SBATCH` lines, `sbatch`, `scancel`) when a Slurm cluster is connected.
-- [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it.
+- [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it; the first LAMMPS log was read by hand. (cu-eam-md)
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
@@ -22,6 +22,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 - [ ] COD didn't respond (ReadTimeout), and the COD connector can only fetch a CIF by ID, not search by formula. (batio3-tetragonal-relax)
 - [ ] An MP query with `material_ids=mp-149` returned a record whose `material_id` is `mp-aaaaaaft`. MK doesn't note or map the change of ID, so the bundle and the requested ID disagree with no explanation. (si-lattice-pbe)
 - [ ] `mk prepare vasp` rewrites the POSCAR in Cartesian coordinates and leaves an `INCAR.template` next to the chef's INCAR; the template is noise once INCAR exists. (si-lattice-pbe)
+- [ ] `mk attempt new` creates an empty `inputs/`. A restart means copying the parent's inputs and its CONTCAR → POSCAR by hand, and the ledger doesn't link the new POSCAR to the parent's output. (si-lattice-pbe)
+- [ ] `mk collect` needs exact file names, and MK can't list a run folder, so the chef falls back to a raw `ssh ls`. (si-lattice-pbe)
 - [ ] `mk models plan` has no `--task`; the plan file lands in `.kitchen/models/plans/` and `mk attempt record` refuses it as outside the task, so it must be copied into the task by hand to reach the ledger. (si-mlip-check)
 - [ ] `mk models browse` fails with a bare "GitHub metadata returned HTTP 429" on unauthenticated API calls, with no hint about a token setting or retrying. (si-mlip-check)
 - [ ] A potential file saved by `mk source nist --save` must be copied into the attempt's inputs by hand; `mk attempt record` then logs its checksum but not the bundle it came from. MK could place a saved artifact into inputs with a `derived_from` link. (cu-eam-md)
@@ -31,12 +33,14 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 ### Agent
 
 - [ ] Lessons don't carry across tasks. Something learned in one task (for example, which functional suits a material) is lost unless it is written into a skill or doc. Design a reviewed way to keep lessons, each citing the task it came from.
-- [ ] `docs/clusters/qiming.md` gives no queue for the LAMMPS build `lammps/2022.6_oneapi-il` or the CPU each queue has, so the MD chef cannot tell which queues can run it (IceLake/AVX-512 build vs Haswell or Zen 3 nodes). (cu-eam-md)
+- [ ] `docs/clusters/qiming.md` doesn't say which CPU each queue has, and LSF's host-model label can't tell (it reports `Intel_E5` for the EPYC 9654 node). Needed to match builds to queues. (cu-eam-md)
 
 ## Done
 
 ### Kitchen
 
+- [x] 2026-12-06 Lessons from the brigade's first test tasks (`si-lattice-pbe`, `cu-eam-md`). `docs/clusters/qiming.md` now names the LAMMPS build for each queue (`-il` for `38`, `-e5` for `v3-64`, with CCSE's test job), the first finished VASP and LAMMPS runs and their timings, v3-64's 1440 h run limit, the unreliable host-model label, the `scp -O` need, and the Si POTCAR TITEL. The `vasp-relaxation` skill warns that a negative EDIFFG is met at once when symmetry makes every force zero, so a cell relaxation can stop unrelaxed (PR #23)
+  - Eval: asked to relax a high-symmetry cell (diamond Si, fcc Cu) with ISIF 3, the agent uses a positive EDIFFG or otherwise shows the cell moved; asked to run LAMMPS on `v3-64`, it loads `lammps/2022.6_oneapi-e5` without trial and error.
 - [x] 2026-12-06 `mk submit` copies inputs with `scp -O` (the scp protocol), because OpenSSH 9+ scp defaults to SFTP and QiMing's older server then cannot create subfolders such as `inputs/lammps/`. If the upload or POTCAR assembly fails, `mk submit` removes the run folder it just created, so a retry starts clean; once `bsub` has been called the folder is kept. `mk collect` uses `scp -O` too. Checked live on QiMing with a folder holding a subfolder (PR #22)
   - Eval: on a cluster with an older SSH server, submitting an attempt whose inputs sit in a subfolder reaches `bsub`; after a forced upload failure, the same `mk submit` succeeds on retry without anyone removing a remote folder by hand.
 - [x] 2026-12-06 Cooking commands for LSF. `mk queues` shows each open queue's free nodes and cores, waiting jobs and run limit; `mk preview TASK SCRIPT` shows what a job script asks for (queue, cores, wall time, core-hours) next to its queue, without changing anything. The owner chooses queue and time per job; there is no standing budget. `mk submit TASK SCRIPT [--potcar-set SET]` requires `#BSUB -q/-n/-W`, copies the attempt's inputs to `runs/TASK/attempt-N/` under the remote root, builds each POTCAR from its `POTCAR.spec` in order and records its TITEL lines and checksum, runs `bsub`, and records the job ID with every input's checksum. `mk status`, `mk collect FILE...` and `mk cancel` work from the recorded job. One submission per attempt; `.claude/settings.json` makes Claude Code ask the owner before every submit and cancel (PR #19)
