@@ -64,6 +64,11 @@
   .mod:hover { border-color: var(--c); transform: translateY(-1px); }
   .mod[aria-pressed="true"] { border-color: var(--c); background: var(--panel); box-shadow: 0 0 0 3px var(--soft); }
   .mod:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .brigade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mod.chef-pick { min-height: 0; padding: 8px 10px; background: var(--panel); border-color: var(--soft); }
+  .mod.chef-pick b { font-size: 0.95rem; text-align: center; }
+  .mod.chef-pick[aria-pressed="true"] { background: var(--soft); }
+  .shared { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); text-align: center; border-top: 1px dashed var(--line); padding-top: 8px; }
   .books { font-size: 0.85rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
   .link { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 0 4px; }
   .link div { font-size: 0.74rem; color: var(--muted); text-align: center; line-height: 1.25; }
@@ -154,20 +159,27 @@
   <h1>Materials Kitchen</h1>
   <p class="lede">A kitchen for computational materials science. An AI agent cooks, the kitchen supplies tools and keeps the books, and you own the restaurant.</p>
 
-  <p class="sub" style="margin-top:22px">Owner, chef and kitchen. The owner talks only to the chef, and only the chef works the kitchen. Select a module to see what's in it.</p>
+  <p class="sub" style="margin-top:22px">Owner, chefs and kitchen. The owner talks to each chef directly, and only chefs work the kitchen. Select a chef or a module to see what's in it.</p>
   <section class="map" aria-label="Owner, chef and kitchen">
     <div class="zone owner">
-      <div class="zone-head"><div class="who">You</div><h3>Owner</h3><p>Sets the goal and decides what each job may spend.</p></div>
+      <div class="zone-head"><div class="who">You</div><h3>Owner</h3><p>Talks to each chef directly, and decides what each job may spend.</p></div>
       <div class="mods">
         <button class="mod" data-mod="owner"><b>Decisions</b><span class="what">goal · queue and time · approvals · verdict</span><span class="where">in chat</span></button>
       </div>
     </div>
     <div class="link" aria-hidden="true">
-      <div><span class="arr">⟶</span>orders,<br>approvals</div>
+      <div><span class="arr">⟶</span>orders, approvals,<br>to any chef</div>
       <div><span class="arr">⟵</span>plans, estimates,<br>reports</div>
     </div>
     <div class="zone chef">
-      <div class="zone-head"><div class="who">The agent</div><h3>Chef</h3><p>Makes every scientific choice and writes down why.</p></div>
+      <div class="zone-head"><div class="who">The agents</div><h3>Chefs</h3><p>A brigade. Each makes every scientific choice at its station and writes down why.</p></div>
+      <div class="brigade">
+        <button class="mod chef-pick" data-mod="dft"><b>DFT</b></button>
+        <button class="mod chef-pick" data-mod="md"><b>MD</b></button>
+        <button class="mod chef-pick" data-mod="ml"><b>ML</b></button>
+        <button class="mod chef-pick" data-mod="taster"><b>Taster</b></button>
+      </div>
+      <div class="shared">shared by every chef</div>
       <div class="mods">
         <button class="mod" data-mod="knowledge"><b>Knowledge</b><span class="what">house rules, concepts, cluster notes</span><span class="where">docs/</span></button>
         <button class="mod" data-mod="cookbook"><b>Cookbook</b><span class="what">one recipe per task: plan, decisions, attempts</span><span class="where">.kitchen/tasks · 1 recipe</span></button>
@@ -302,8 +314,8 @@
     <div class="dir-row">
       <div class="dir-name"><b>Multiple agents</b><small>a brigade, not one chef</small></div>
       <div class="cell"><b>DREAMS</b>: planner + DFT + HPC agents. <b>AutoDFT</b>: seven agents. <b>VASPilot</b>: agents sharing MCP tools.</div>
-      <div class="cell now"><span class="st info">one chef</span>One agent plans, prepares, cooks and tastes; the owner talks to it alone.</div>
-      <div class="cell next"><span class="st wait">to design</span>A head chef the owner talks to, cooks working different tasks in parallel, and a separate taster who reviews results, all sharing one kitchen and ledger.</div>
+      <div class="cell now"><span class="st info">four chefs</span>DFT, MD and ML chefs and a taster, each in its own session; the owner talks to each directly, and each task has one chef.</div>
+      <div class="cell next"><span class="st wait">to design</span>Chefs handing tasks along a chain (DFT data → ML fit → MD run) and working in parallel, with the taster checking each hand-off.</div>
     </div>
     <div class="dir-row">
       <div class="dir-name"><b>Self-improving</b><small>each order makes the next one better</small></div>
@@ -320,7 +332,7 @@
   const MODULES = {
     owner: {
       who: "Owner", role: "owner", title: "Decisions",
-      summary: "The owner talks only to the chef: says what to cook, decides what each job may spend, and judges the dish.",
+      summary: "The owner talks to each chef directly, in its own session: says what to cook, decides what each job may spend, and judges the dish.",
       lives: ["in chat"],
       groups: [
         { h: "The owner decides", items: [
@@ -335,8 +347,72 @@
       ],
       cmd: "No commands: the owner speaks to the chef, and Claude Code asks again before any <code>mk submit</code> or <code>mk cancel</code>."
     },
+    dft: {
+      who: "Chef", role: "chef", title: "DFT chef",
+      summary: "Plans, prepares, cooks and tastes VASP and CP2K calculations: relaxations, electronic structure, convergence tests and reference data for the other chefs.",
+      lives: ["claude --agent dft-chef", ".agents/agents/dft-chef.md"],
+      groups: [
+        { h: "Station", items: [
+          ["VASP 6.3.0", "on QiMing; POTCAR library there", "ready", "ok"],
+          ["CP2K 2024.1", "on QiMing; basis sets pinned", "ready", "ok"]] },
+        { h: "Preloaded skills", items: [
+          ["vasp-relaxation", "settings and acceptance for relaxations", "skill", "ok"],
+          ["vasp-outcar", "tasting a VASP run", "skill", "ok"],
+          ["general-property-units", "comparing numbers", "skill", "ok"]] },
+        { h: "Gaps", items: [
+          ["CP2K output", "no tasting skill yet", "open item", "wait"]] }
+      ],
+      cmd: "Start: <code>claude --agent dft-chef</code>. Submits and cancels its own jobs, each after the owner approves."
+    },
+    md: {
+      who: "Chef", role: "chef", title: "MD chef",
+      summary: "Plans, prepares, cooks and tastes molecular dynamics: equilibration and production runs, diffusion, thermal and mechanical properties.",
+      lives: ["claude --agent md-chef", ".agents/agents/md-chef.md"],
+      groups: [
+        { h: "Station", items: [
+          ["LAMMPS 2022.6", "lmp_mpi on QiMing", "ready", "ok"],
+          ["GPUMD", "inputs can be prepared; not installed on QiMing", "prepare only", "wait"]] },
+        { h: "Preloaded skills", items: [
+          ["general-property-units", "comparing numbers", "skill", "ok"]] },
+        { h: "Gaps", items: [
+          ["LAMMPS and GPUMD output", "no tasting skill yet", "open item", "wait"]] }
+      ],
+      cmd: "Start: <code>claude --agent md-chef</code>. Submits and cancels its own jobs, each after the owner approves."
+    },
+    ml: {
+      who: "Chef", role: "chef", title: "ML chef",
+      summary: "Chooses, checks and fits machine-learning potentials, and hands validated ones to the MD chef. Plans only until a runtime exists on the cluster.",
+      lives: ["claude --agent ml-chef", ".agents/agents/ml-chef.md"],
+      groups: [
+        { h: "Station", items: [
+          ["MACE, CHGNet, SevenNet", "browse releases with mk models", "plan only", "info"],
+          ["NEP", "reads a model's header with mk inspect-nep", "ready", "ok"],
+          ["PyTorch runtime", "under runtimes/ on QiMing; needs owner approval", "not set up", "wait"]] },
+        { h: "Preloaded skills", items: [
+          ["general-property-units", "energies, forces and stresses", "skill", "ok"]] },
+        { h: "Gaps", items: [
+          ["Training and validation", "no skill yet", "open item", "wait"]] }
+      ],
+      cmd: "Start: <code>claude --agent ml-chef</code>. Submits and cancels its own jobs, each after the owner approves."
+    },
+    taster: {
+      who: "Chef", role: "chef", title: "Taster",
+      summary: "Reviews another chef's plan, inputs or results when the owner asks. Never cooks, never submits, and changes no other chef's files.",
+      lives: ["claude --agent taster", ".agents/agents/taster.md"],
+      groups: [
+        { h: "Reviews", items: [
+          ["plan.md and decisions.md", "are the choices justified, with sources?", "on request", "info"],
+          ["Inputs and outputs", "do the files and results support the report?", "on request", "info"],
+          ["review.md", "written in the task, recorded in its ledger", "per review", "ok"]] },
+        { h: "Preloaded skills", items: [
+          ["general-peer-review", "the review itself", "skill", "ok"],
+          ["general-property-units", "numbers", "skill", "ok"],
+          ["vasp-outcar", "checking claims about a VASP run", "skill", "ok"]] }
+      ],
+      cmd: "Start: <code>claude --agent taster</code>, then name the task to review."
+    },
     knowledge: {
-      who: "Chef", role: "chef", title: "Knowledge",
+      who: "Every chef", role: "chef", title: "Knowledge",
       summary: "What the chef reads before choosing: facts about this kitchen, its clusters and its sources. It changes only through a reviewed pull request.",
       lives: ["this laptop · the repo"],
       groups: [
@@ -353,7 +429,7 @@
       cmd: "<code>mk catalog</code> · <code>mk check [--online]</code>"
     },
     cookbook: {
-      who: "Chef", role: "chef", title: "Cookbook",
+      who: "Every chef", role: "chef", title: "Cookbook",
       summary: "One recipe per order. The chef writes the plan and every decision; the kitchen keeps the attempts and the ledger beside them.",
       lives: [".kitchen/tasks · this laptop"],
       groups: [
@@ -370,7 +446,7 @@
       cmd: "<code>mk task new ID --goal \"…\"</code> · <code>mk task show ID</code> · <code>mk attempt new ID --change … --reason …</code>"
     },
     experiences: {
-      who: "Chef", role: "chef", title: "Experiences",
+      who: "Every chef", role: "chef", title: "Experiences",
       summary: "What the chef has learned, kept so the next order goes better. Today lessons about the kitchen are kept; lessons about the science stay inside each task's report.",
       lives: ["this laptop · the repo"],
       groups: [
@@ -384,7 +460,7 @@
       cmd: "No commands yet: the chef edits these files, and the owner reviews them as pull requests."
     },
     skills: {
-      who: "Chef", role: "chef", title: "Skills",
+      who: "Every chef", role: "chef", title: "Skills",
       summary: "Know-how written as instructions, not code. The chef loads one when the job calls for it.",
       lives: [".agents/skills · this laptop"],
       groups: [
