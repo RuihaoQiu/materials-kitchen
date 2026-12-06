@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from materials_kitchen import config
+from materials_kitchen import compute, config
 from materials_kitchen.sources.base import FolderSource
 
 
@@ -20,6 +20,8 @@ class VaspPotcar(FolderSource):
         raise ValueError("licensed VASP files are presence-checked only")
 
     def check_access(self) -> dict[str, Any]:
+        if not config.setting("VASP_PP_PATH") and compute.remote_root():
+            return compute.remote_potcar_check()
         result = super().check_access()
         root = self.directory()
         nested = any(

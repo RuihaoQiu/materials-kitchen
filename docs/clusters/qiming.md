@@ -49,16 +49,17 @@ Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands r
 
 ## POTCARs
 
-- **Location:** the group's PBE library is copied to `/work/phy-qiurh/vasp/potpaw_PBE` (334 elements). The source is `/work/phy-huangj/app/VASP_pseudopotentials/PAW_PBE`, in the same group, `phy-zhangwq`.
+- **Location:** the group's PBE library is copied to `/work/phy-qiurh/mk/library/potcars/potpaw_PBE` (334 folders, 332 with a POTCAR). The source is `/work/phy-huangj/app/VASP_pseudopotentials/PAW_PBE`, in the same group, `phy-zhangwq`.
 - The only other POTCARs are the testsuite copies inside the VASP builds; they are not a library.
 - **Which release:** not established. For example, `Ti_sv` is `PAW_PBE Ti_sv 26Sep2005`. Quote the TITEL lines in `decisions.md`.
-- **MK doesn't see them yet:** `VASP_PP_PATH` only checks folders on the local machine.
+- `mk source-report` and `mk check --online` count them over SSH (`vasp-potcar`), by name only.
 
 ## Storage
 
 | Path | Use |
 | --- | --- |
+| `/work/phy-qiurh/mk` | MK's remote root (`MATERIALS_REMOTE_ROOT`): `library/`, `models/`, `runtimes/` and `runs/`. Runs stay here, not in scratch (owner's choice, 2026-12-06) |
 | `/work/phy-qiurh` | Home. In the group quota (`phy-zhangwq`, about 24 of 27 TB used on 2026-12-06). Check with `mmlsquota -g phy-zhangwq --block-size auto` |
-| `/scratch` | For running jobs. Files are deleted after 8 days. `/scratch/phy-qiurh` doesn't exist yet |
+| `/scratch` | For running jobs. Files are deleted after 8 days. `/scratch/phy-qiurh` doesn't exist yet. MK doesn't use it |
 
 Don't run calculations on the login node.
