@@ -29,6 +29,7 @@ For ISIF 3, 4 or 7 the cell changes, so read section 4 on Pulay stress.
 
 - `EDIFFG > 0` stops on the energy change between ionic steps. `EDIFFG < 0` stops when every force is below |EDIFFG| (eV/Å).
 - **The force criterion says nothing about the stress.** VASP's EDIFFG documentation describes the negative criterion in terms of forces only. With ISIF 3, 4 or 7, check the final stress in the OUTCAR yourself (section 7) and put a stress threshold in the acceptance criteria.
+- **When symmetry makes every force zero** (for example diamond Si, fcc metals, rocksalt), a negative EDIFFG is met before the first step, so a cell relaxation can stop with the cell unchanged and still report `reached required accuracy`. Use a positive (energy) EDIFFG for such cells, require more than one ionic step, and check that the stress actually fell. (Caught by the taster in task `si-lattice-pbe`, 2026-12-06: the fixed run moved the volume by 1.4 %.)
 - Make EDIFF much tighter than the forces you need. Noisy forces stall the optimizer: around 1E-6 or tighter for forces of about 0.01 eV/Å, tighter again for shallow energy landscapes.
 
 ## 4. Basis and Pulay stress (cell relaxations)
