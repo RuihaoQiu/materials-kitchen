@@ -17,13 +17,13 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 | Step | Kitchen station | Commands |
 | --- | --- | --- |
 | Take an order | Task (the recipe) | `mk task new ID --goal "…"` |
-| Fetch ingredients | Pantry and suppliers | `mk source ID … --save --task ID` |
+| Fetch from sources | Sources | `mk source ID … --save --task ID` |
 | Prepare | Prep station | `mk prepare ENGINE FILE --derived-from BUNDLE --task ID`, then `mk attempt record ID PATH...` for the files the chef writes |
 | Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
 | Cook | Remote engines | `mk queues`, `mk preview TASK SCRIPT`, then `mk submit TASK SCRIPT` (LSF; the owner chooses queue and time, and approves every job) |
 | Watch the pot | Scheduler | `mk status TASK`, `mk cancel TASK` |
 | Taste | Output inspection | `mk collect TASK FILE...`, `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar` skill |
-| Change an ingredient and recook | A new attempt | `mk attempt new ID --change "…" --reason "…"` |
+| Change something and recook | A new attempt | `mk attempt new ID --change "…" --reason "…"` |
 | Review | The recipe history | `mk task show ID` |
 
 ## The recipe: tasks, attempts and the ledger
@@ -43,7 +43,7 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 
 - **Attempt.** One set of inputs to cook. Attempt 1 is created with the task. Every later attempt is a recook: it names its parent, *what* changed and *why*. Without `--from`, the parent is the latest attempt.
 - **Ledger.** Each command run with `--task` appends one line: the time, action, attempt, safe arguments, input and output files with SHA-256 checksums, and any reported result. Files the chef writes itself, such as an INCAR, KPOINTS or a script in `code/`, enter the ledger through `mk attempt record`. Lines are never rewritten. Query-string values and parameters whose names look secret (key, token, secret, password, signature) are kept out of it.
-- **Facts versus judgement.** The ledger and attempt records hold facts. The chef's reasoning goes into `decisions.md` and each attempt's `reason`. Reading `mk task show` together with `decisions.md` shows what was cooked, from which ingredients, and why each change was made.
+- **Facts versus judgement.** The ledger and attempt records hold facts. The chef's reasoning goes into `decisions.md` and each attempt's `reason`. Reading `mk task show` together with `decisions.md` shows what was cooked, from which sources, and why each change was made.
 
 ## House rules
 
