@@ -12,7 +12,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 - [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
 - [ ] `mk submit` and `mk cancel` support LSF only. Add Slurm (`#SBATCH` lines, `sbatch`, `scancel`) when a Slurm cluster is connected.
-- [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it; the first LAMMPS log was read by hand. (cu-eam-md)
+- [ ] CP2K and GPUMD outputs (including NEP training's `loss.out`) have no skill like `vasp-outcar`. Write one when a task first produces a real output, and test its commands against that output.
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
@@ -68,6 +68,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Agent
 
+- [x] 2026-12-06 Output skills for LAMMPS and ASE. `lammps-log` finds whether the input finished, how each minimize stopped, the last thermo line of each run, mean, spread and drift of any thermo column over a window, errors, lost atoms and dangerous neighbor builds. `ase-log` reads ASE optimizer and MDLogger logs, warns that a cell filter's fmax mixes forces and stress, and says what a run script must print. Every command is tested against real logs from tasks `cu-eam-md` and `si-mlip-check` (PR #27)
+  - Eval: given a finished LAMMPS NVT run, the md-chef quotes the `lammps-log` commands and lines in `decisions.md` and states the temperature mean and spread over a window it chose; given a MACE cell relaxation, the ml-chef checks the largest force and stress separately rather than trusting the logged fmax.
 - [x] 2026-12-06 What the agent learned while connecting the first cluster now lives in `docs/clusters/qiming.md`: VPN and shared SSH connection, LSF and queues, which VASP build suits which queue, CP2K data, the POTCAR copy, missing software, and storage. `AGENTS.md` tells the agent to read a cluster's notes before remote work and to add to them (PR #17)
   - Eval: in a new session, before its first remote command on QiMing, the agent reads the cluster notes, checks the shared connection rather than asking for a password, and loads modules from the notes rather than rediscovering them.
 

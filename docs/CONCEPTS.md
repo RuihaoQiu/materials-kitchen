@@ -10,7 +10,7 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 | **Chef** | The agent | Every scientific choice: which structures and sources, functional, cutoffs, k-points, potentials, protocols, whether a result looks converged, and what to change next |
 | **Kitchen** | MK | Nothing scientific. It fetches what it is asked for, converts formats, enforces the house rules and records facts |
 
-**The kitchen makes no scientific decisions.** `mk prepare` writes a structure and a *draft* template with `<SELECT>` placeholders rather than silently choosing a cutoff; `mk inspect-output` reports a completion marker and says that it does not establish convergence. Reading the rest of an output is tasting, and tasting is the chef's job: the agent searches the output itself (for VASP, with the `vasp-outcar` skill) and decides what the lines mean. A default hidden in code would be a decision nobody sees. Named presets are acceptable only when the chef selects one explicitly and the task records that choice. Factual checks ("SCF did not converge in 60 steps") are tasting, not deciding.
+**The kitchen makes no scientific decisions.** `mk prepare` writes a structure and a *draft* template with `<SELECT>` placeholders rather than silently choosing a cutoff; `mk inspect-output` reports a completion marker and says that it does not establish convergence. Reading the rest of an output is tasting, and tasting is the chef's job: the agent searches the output itself (with `vasp-outcar`, `lammps-log` or `ase-log`) and decides what the lines mean. A default hidden in code would be a decision nobody sees. Named presets are acceptable only when the chef selects one explicitly and the task records that choice. Factual checks ("SCF did not converge in 60 steps") are tasting, not deciding.
 
 ## The brigade
 
@@ -35,7 +35,7 @@ The briefs live in `.agents/agents/`; Claude Code finds them through the `.claud
 | Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
 | Cook | Remote engines | `mk queues`, `mk preview TASK SCRIPT`, then `mk submit TASK SCRIPT` (LSF; the owner chooses queue and time, and approves every job) |
 | Watch the pot | Scheduler | `mk status TASK`, `mk cancel TASK` |
-| Taste | Output inspection | `mk collect TASK FILE...`, `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar` skill |
+| Taste | Output inspection | `mk collect TASK FILE...`, `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar`, `lammps-log` or `ase-log` skill |
 | Change something and recook | A new attempt | `mk attempt new ID --change "…" --reason "…"` |
 | Review | The recipe history | `mk task show ID` |
 

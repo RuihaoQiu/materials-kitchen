@@ -59,7 +59,7 @@ uv run mk inspect-nep nep.txt
 uv run mk fetch-pinned                                      # pinned CP2K basis/potentials, NEP listing
 ```
 
-Scaffolds need scientific settings and compatible libraries before use. `inspect-output` reads the whole output, however large, and reports whether the engine's completion marker appears; a completion marker does not establish convergence or valid results. To read the facts in a VASP OUTCAR, the agent searches it with `grep` using the `vasp-outcar` skill.
+Scaffolds need scientific settings and compatible libraries before use. `inspect-output` reads the whole output, however large, and reports whether the engine's completion marker appears; a completion marker does not establish convergence or valid results. To read the facts in an output, the agent searches it with `grep` and `awk` using the engine's skill: `vasp-outcar` for a VASP OUTCAR, `lammps-log` for a LAMMPS log, `ase-log` for ASE optimizer and MD logs.
 
 ## Cook on the cluster
 
