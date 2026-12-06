@@ -10,6 +10,8 @@ from materials_kitchen.engines import BACKENDS
 
 PLAIN_NAME = re.compile(r"[A-Za-z0-9_./+-]+")
 SSH_OPTIONS = ["-oBatchMode=yes", "-oConnectTimeout=8", "-oStrictHostKeyChecking=yes"]
+# OpenSSH 9+ scp defaults to SFTP; older servers then fail to create subfolders, so use scp.
+SCP_OPTIONS = [*SSH_OPTIONS, "-O"]
 TRANSFER_TIMEOUT = 300
 REASON_LIMIT = 500
 SCHEDULERS = {
@@ -104,12 +106,12 @@ def remote_run(host, line):
 def copy_to(host, paths, remote_dir):
     """Copy local files and folders into an existing remote folder."""
     return _transfer(
-        ["scp", *SSH_OPTIONS, "-r", *map(str, paths), f"{checked_host(host)}:{remote_dir}/"]
+        ["scp", *SCP_OPTIONS, "-r", *map(str, paths), f"{checked_host(host)}:{remote_dir}/"]
     )
 
 
 def copy_from(host, remote_path, local_path):
-    return _transfer(["scp", *SSH_OPTIONS, f"{checked_host(host)}:{remote_path}", str(local_path)])
+    return _transfer(["scp", *SCP_OPTIONS, f"{checked_host(host)}:{remote_path}", str(local_path)])
 
 
 def _transfer(command):

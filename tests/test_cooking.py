@@ -169,6 +169,27 @@ def test_remote_failure_stops_submission_with_its_reason(kitchen) -> None:
     assert last_entry(kitchen[0])["action"] != "submit"
 
 
+def test_copies_use_the_scp_protocol_older_servers_accept(kitchen) -> None:
+    # OpenSSH 9+ scp defaults to SFTP, which QiMing's server can't use to create subfolders.
+    _, cluster = submit(kitchen)
+    copies = [argv for argv in cluster.commands if argv[0] == "scp"]
+    assert copies and all("-O" in argv for argv in copies)
+
+
+def test_failed_upload_removes_the_new_run_folder_so_a_retry_can_start(kitchen) -> None:
+    cluster = FakeCluster(fail_on="fixture:")
+    with pytest.raises(ValueError):
+        submit(kitchen, cluster)
+    assert cluster.remote_lines()[-1] == f"rm -r {RUN_DIR}"
+
+
+def test_run_folder_is_kept_once_bsub_has_been_called(kitchen) -> None:
+    cluster = FakeCluster(fail_on="bsub")
+    with pytest.raises(ValueError):
+        submit(kitchen, cluster)
+    assert not any(line.startswith("rm ") for line in cluster.remote_lines())
+
+
 def test_slurm_clusters_cannot_submit_yet(kitchen) -> None:
     os.environ["MATERIALS_SCHEDULER"] = "slurm"
     with pytest.raises(ValueError, match="LSF"):
