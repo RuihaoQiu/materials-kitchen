@@ -79,7 +79,7 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 
 | Runtime | Python | Contents | Notes |
 | --- | --- | --- | --- |
-| `runtimes/mace-0.3.17-torch-2.15.0-cpu-py311` | `bin/python` in that folder | mace-torch 0.3.17, PyTorch 2.15.0+cpu, ASE 3.30.0, e3nn 0.4.4 | Built 2026-12-06 with the owner's approval, by `runtimes/tools/setup-mace-cpu.sh`. uv 0.13.13 came from its PyPI wheel and Python 3.11.18 from conda-forge (`runtimes/python/cpython-3.11`), because GitHub release downloads stall. Pinned in `requirements.lock`, described in `runtime.json`. Checked: imports only, with AVX512 on the login node. No model has been loaded or run |
+| `runtimes/mace-0.3.17-torch-2.15.0-cpu-py311` | `bin/python` in that folder | mace-torch 0.3.17, PyTorch 2.15.0+cpu, ASE 3.30.0, e3nn 0.4.4 | Built 2026-12-06 with the owner's approval, by `runtimes/tools/setup-mace-cpu.sh`. uv 0.13.13 came from its PyPI wheel and Python 3.11.18 from conda-forge (`runtimes/python/cpython-3.11`), because GitHub release downloads stall. Pinned in `requirements.lock`, described in `runtime.json`. Checked: imports only, with AVX512 on the login node. No model has been loaded or run. The login shell sets `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`, so `torch.load` unpickles fully (e3nn warns on import; seen 2026-12-06); check a checkpoint's sha256 before loading it |
 
 ## Models
 
