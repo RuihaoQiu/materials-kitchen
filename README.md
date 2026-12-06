@@ -52,6 +52,7 @@ Settings, the cluster connection and what each engine needs are in [install and 
 - **Models:** metadata from the official MACE, CHGNet, SevenNet and NEP repositories. Weights live only on the cluster ([remote runtimes](docs/REMOTE-RUNTIMES.md)).
 - **Skills** in [`.agents/skills/`](.agents/skills/):
   - `vasp-relaxation` and `vasp-outcar` for VASP
+  - `lammps-log` for LAMMPS, and `ase-log` for ASE runs with machine-learning potentials
   - `general-property-units` for units
   - `general-peer-review` for the taster
 
