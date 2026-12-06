@@ -1,8 +1,10 @@
 """Skill commands run as written: a broken pattern in a skill would mislead the agent."""
 
+import json
 import re
 import shutil
 import subprocess
+from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
 
@@ -24,8 +26,8 @@ COMMAND_TIMEOUT_SECONDS = 30
 pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 
 
-def run_skill_commands(skill: str, files_by_name: dict[str, Path]) -> str:
-    """Run every shell block of a skill, exactly as written, with its file names replaced."""
+def run_skill_commands(skill: str, files_by_name: dict[str, Path | str]) -> str:
+    """Run every shell block of a skill, exactly as written, with its names replaced."""
     script = "\n".join(SHELL_BLOCK.findall((SKILLS / skill / "SKILL.md").read_text("utf-8")))
     for name, path in files_by_name.items():
         script = script.replace(name, str(path))
@@ -107,3 +109,39 @@ def test_lammps_skill_finds_no_errors_in_a_clean_run(lammps_outputs: str) -> Non
 )
 def test_ase_skill_commands_find_the_facts_in_real_logs(ase_outputs: str, expected: str) -> None:
     assert expected in ase_outputs
+
+
+@pytest.fixture(scope="module")
+def record_check_outputs(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """A task with one file as recorded, one edited after recording and one never recorded."""
+    kitchen = tmp_path_factory.mktemp("storage") / ".kitchen"
+    inputs = kitchen / "tasks" / "demo" / "attempts" / "1" / "inputs"
+    inputs.mkdir(parents=True)
+    recorded = {"INCAR": b"ENCUT = 520\n", "KPOINTS": b"Gamma\n"}
+    for name, content in recorded.items():
+        (inputs / name).write_bytes(content)
+    entry = {
+        "action": "record",
+        "outputs": [
+            {"path": f"tasks/demo/attempts/1/inputs/{name}", "sha256": sha256(content).hexdigest()}
+            for name, content in recorded.items()
+        ],
+    }
+    (kitchen / "tasks" / "demo" / "ledger.jsonl").write_text(json.dumps(entry) + "\n")
+    (inputs / "KPOINTS").write_bytes(b"Monkhorst-Pack\n")
+    (inputs / "POSCAR").write_bytes(b"Si\n")
+    return run_skill_commands("taster-review", {".kitchen": kitchen, " TASK ": " demo "})
+
+
+@pytest.mark.parametrize(
+    "expected",
+    [
+        "ok tasks/demo/attempts/1/inputs/INCAR",
+        "CHANGED tasks/demo/attempts/1/inputs/KPOINTS",
+        "UNRECORDED tasks/demo/attempts/1/inputs/POSCAR",
+    ],
+)
+def test_review_record_check_flags_edited_and_unrecorded_files(
+    record_check_outputs: str, expected: str
+) -> None:
+    assert expected in record_check_outputs.splitlines()
