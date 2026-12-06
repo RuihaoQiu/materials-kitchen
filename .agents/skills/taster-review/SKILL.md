@@ -1,11 +1,11 @@
 ---
 name: taster-review
-description: Review a Materials Kitchen task when the owner asks - its record, plan, decisions, inputs, outputs and report - against the house rules, the procedure and output skills and the science, and write review.md with a verdict and findings that each name who should act. Use for a review of a plan or inputs before a run, or of results after one.
+description: Review a Materials Kitchen task when the owner asks, or as the head chef checking a finished task - its record, plan, decisions, inputs, outputs and report - against the house rules, the procedure and output skills and the science, and write review.md with a verdict and findings that each name who should act. Use for a review of a plan or inputs before a run, or of results after one.
 ---
 
 # Reviewing a task
 
-A review answers one question for the owner: can this task go ahead (before a run), or do its results hold (after one)? Work through the sections below in order, skipping what does not apply to the stage, then write `review.md`. Only the owner's request starts a review.
+A review answers one question for the owner: can this task go ahead (before a run), or do its results hold (after one)? Work through the sections below in order, skipping what does not apply to the stage, then write `review.md`. Only the owner's request, or the head chef's check of a finished task, starts a review.
 
 ## 0. Scope
 
