@@ -29,7 +29,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Kitchen
 
-- [x] 2026-12-06 One remote root, `MATERIALS_REMOTE_ROOT`, holds MK's `library/`, `models/`, `runtimes/` and `runs/` on the cluster (on QiMing, `/work/phy-qiurh/mk`). With no local `VASP_PP_PATH`, the `vasp-potcar` source counts POTCARs in `library/potcars/<set>/<element>/` over SSH, by name only, so POTCARs on the cluster no longer show "pending". `REMOTE-RUNTIMES.md` now describes this layout: knowledge and records on the Mac, licensed and heavy things on the cluster (PR #PR)
+- [x] 2026-12-06 One remote root, `MATERIALS_REMOTE_ROOT`, holds MK's `library/`, `models/`, `runtimes/` and `runs/` on the cluster (on QiMing, `/work/phy-qiurh/mk`). With no local `VASP_PP_PATH`, the `vasp-potcar` source counts POTCARs in `library/potcars/<set>/<element>/` over SSH, by name only, so POTCARs on the cluster no longer show "pending". `REMOTE-RUNTIMES.md` now describes this layout: knowledge and records on the Mac, licensed and heavy things on the cluster (PR #18)
   - Eval: on a host with `MATERIALS_REMOTE_ROOT` set and POTCARs under its `library/potcars`, `mk source-report` gives `vasp-potcar` a verified remote count, and the agent never reads POTCAR contents beyond TITEL lines it quotes in `decisions.md`.
 - [x] 2026-12-06 `mk scheduler` supports LSF as well as Slurm (`MATERIALS_SCHEDULER=lsf`: `bqueues` for the queue list, `bjobs` for one job), and a job the scheduler doesn't know is reported as "not found" rather than verified. Checked on CCSE QiMing (LSF 10.1) (PR #16)
   - Eval: on an LSF cluster, the agent sets `MATERIALS_SCHEDULER=lsf` and `mk scheduler` lists the queues; `mk scheduler --job-id` for a job that doesn't exist says "not found".
