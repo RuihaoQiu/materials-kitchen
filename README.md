@@ -57,7 +57,7 @@ Settings, the cluster connection and what each engine needs are in [install and 
   - `mlip-choice` for choosing and checking a pretrained potential
   - `structure-check` for any structure before an engine uses it
   - `general-property-units` for units
-  - `general-peer-review` for the taster
+  - `taster-review` for the taster
 
 ## House rules
 
