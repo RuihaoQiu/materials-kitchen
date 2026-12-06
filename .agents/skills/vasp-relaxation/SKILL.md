@@ -65,6 +65,10 @@ State numbers for each. Check them afterwards with the `vasp-outcar` skill:
 ## 8. Before handing the inputs to the owner
 
 - [ ] INCAR, KPOINTS, POSCAR and POTCAR.spec agree on the species and their order.
+- [ ] MAGMOM has one value per atom (or uses `N*value` counts that add up to the number of atoms).
+- [ ] With +U: LDAUL, LDAUU and LDAUJ have one value per species, in POSCAR order, and LMAXMIX is 4 for d elements or 6 for f elements.
+- [ ] Not `ISMEAR = -5` for a metal: its forces and stress are not consistent with the energy.
+- [ ] Selective-dynamics flags, if any, survived every file conversion, and fix the atoms you meant.
 - [ ] Each setting has a row in `decisions.md`, with evidence or marked "unverified".
 - [ ] `plan.md` has acceptance criteria with numbers, and plans the restart if the cell can change.
 - [ ] Every file you wrote is recorded with `mk attempt record`.

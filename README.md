@@ -51,7 +51,8 @@ Settings, the cluster connection and what each engine needs are in [install and 
 - **Engines:** VASP, CP2K and LAMMPS on the CCSE QiMing cluster (LSF), and a MACE CPU runtime. See the [cluster notes](docs/clusters/qiming.md).
 - **Models:** metadata from the official MACE, CHGNet, SevenNet and NEP repositories. Weights live only on the cluster ([remote runtimes](docs/REMOTE-RUNTIMES.md)).
 - **Skills** in [`.agents/skills/`](.agents/skills/):
-  - `vasp-relaxation`, `vasp-outcar` and `vasp-errors` for VASP
+  - `vasp-relaxation`, `vasp-static`, `vasp-bands`, `vasp-outcar` and `vasp-errors` for VASP
+  - `equation-of-state` for E(V) scans and bulk moduli, with DFT or an ML potential
   - `lammps-log` for LAMMPS, and `ase-log` for ASE runs with machine-learning potentials
   - `mlip-choice` for choosing and checking a pretrained potential
   - `structure-check` for any structure before an engine uses it

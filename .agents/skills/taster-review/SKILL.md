@@ -56,7 +56,7 @@ EOF
 
 ## 4. The procedure skills
 
-Walk the checklist of each procedure skill that applies against the inputs, and cite its section in the finding: `structure-check` for every structure, `vasp-relaxation` for a VASP relaxation, `mlip-choice` for a pretrained potential, and any other procedure skill whose description matches the task. After a failed run, check that the recook followed `vasp-errors` (or the matching engine's guidance): one change, with its reason.
+Walk the checklist of each procedure skill that applies against the inputs, and cite its section in the finding: `structure-check` for every structure, `vasp-relaxation`, `vasp-static` or `vasp-bands` for the matching VASP calculation, `equation-of-state` for an E(V) fit, `mlip-choice` for a pretrained potential, and any other procedure skill whose description matches the task. After a failed run, check that the recook followed `vasp-errors` (or the matching engine's guidance): one change, with its reason.
 
 ## 5. The outputs (after a run)
 
