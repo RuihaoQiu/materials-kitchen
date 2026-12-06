@@ -20,7 +20,7 @@ The kitchen has several chefs. The owner talks to each one directly, in its own 
 | --- | --- | --- |
 | DFT chef | `claude --agent dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
 | MD chef | `claude --agent md-chef` | LAMMPS (GPUMD prepared only): equilibration, production runs, properties |
-| ML chef | `claude --agent ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and fitting potentials (no runtime yet) |
+| ML chef | `claude --agent ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and fitting potentials (MACE runs on CPU on QiMing) |
 | Taster | `claude --agent taster` | Reviews another chef's task when the owner asks; never cooks |
 
 The briefs live in `.agents/agents/`; Claude Code finds them through the `.claude/agents` link. Every chef shares the same kitchen, house rules and ledger.
