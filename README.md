@@ -44,6 +44,8 @@ cp .env.example .env
 | `MATERIALS_COMPUTE_SSH` | SSH config alias or `user@host` for read-only remote checks |
 | `VASP_EXECUTABLE`, `CP2K_EXECUTABLE`, `LAMMPS_EXECUTABLE`, `GPUMD_EXECUTABLE` | Engine command names for this host's inventory |
 | `REMOTE_VASP_EXECUTABLE` (and `REMOTE_` for each engine above) | Engine command names on the remote host |
+| `REMOTE_VASP_MODULE` (and `REMOTE_CP2K_MODULE`, ...) | Module to load before looking for that engine on the remote host, e.g. `vasp/6.3.0_amd` |
+| `MATERIALS_SCHEDULER` | `slurm` (default) or `lsf` |
 
 Keep credentials out of URLs, command arguments, reports and commits.
 
@@ -117,7 +119,7 @@ Model weights and scientific execution are remote-only; see [remote runtime orga
 | LAMMPS | Data/input scaffold, output-marker inspection | Executable with required packages, potential, units, atom style |
 | GPUMD | Structure/input scaffold, thermo-row inspection | GPU/CUDA executable, compatible NEP model and species order |
 | ML | NEP header reader; PyTorch runtime description | Selected model, isolated runtime, approved compute |
-| Slurm / SSH | Read-only `remote-inventory` and `scheduler` queries; mock budget | Approved SSH route, trusted host key, real scheduler |
+| Slurm or LSF / SSH | Read-only `remote-inventory` (with modules) and `scheduler` queries; mock budget | Approved SSH route, trusted host key, real scheduler |
 
 SSH checks use batch mode and strict host-key verification. Job submission, cancellation and budget enforcement are deferred until server access and job policy exist.
 
@@ -136,7 +138,7 @@ SSH checks use batch mode and strict host-key verification. Job submission, canc
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the remote host |
-| `mk scheduler [--job-id ID]` | Read-only Slurm partition or job status |
+| `mk scheduler [--job-id ID]` | Read-only Slurm partition or LSF queue list, or one job's status |
 | `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--derived-from BUNDLE]` | Write a structure and draft input scaffold |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
 

@@ -11,6 +11,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 ### Kitchen
 
 - [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
+- [ ] No cooking commands: MK can't submit, watch, collect or cancel a job. Build `mk submit`, `status`, `collect` and `cancel` for LSF (and Slurm), with the budget check and ledger records; each submit and cancel stops for the owner's approval. (Cluster setup, 2026-12-06)
 - [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it.
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
@@ -22,12 +23,17 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Agent
 
+- [ ] What the agent learned about the first cluster (VPN and shared SSH connection, LSF, which VASP build suits which queue, where CP2K data lives, missing POTCARs, GPUMD and vaspkit) is only in a chat. Write `docs/clusters/qiming.md`, without secrets, so the next session doesn't rediscover it. (Cluster setup, 2026-12-06)
 - [ ] Lessons don't carry across tasks. Something learned in one task (for example, which functional suits a material) is lost unless it is written into a skill or doc. Design a reviewed way to keep lessons, each citing the task it came from.
 
 ## Done
 
 ### Kitchen
 
+- [x] 2026-12-06 `mk scheduler` supports LSF as well as Slurm (`MATERIALS_SCHEDULER=lsf`: `bqueues` for the queue list, `bjobs` for one job), and a job the scheduler doesn't know is reported as "not found" rather than verified. Checked on CCSE QiMing (LSF 10.1) (PR #16)
+  - Eval: on an LSF cluster, the agent sets `MATERIALS_SCHEDULER=lsf` and `mk scheduler` lists the queues; `mk scheduler --job-id` for a job that doesn't exist says "not found".
+- [x] 2026-12-06 `mk remote-inventory` can load a module before looking for an engine (`REMOTE_VASP_MODULE=vasp/6.3.0_amd`, and likewise for the other engines), and an engine it can't find says "not found on the remote PATH" instead of an empty reason. On QiMing it now finds VASP, CP2K and LAMMPS (PR #16)
+  - Eval: on a cluster that provides engines as modules, the agent configures the module settings, and `mk remote-inventory` reports the engine paths, or a stated reason for each engine it can't find.
 - [x] 2026-12-05 `mk prepare --derived-from BUNDLE` links a prepared structure to the saved source bundle it was extracted from, after checking the bundle's artifact still matches its provenance (PR #10)
   - Eval: in a task that fetches from a source and prepares inputs, the prepare ledger entry lists the source entry's output (same path and sha256) among its inputs.
 - [x] 2026-12-05 The `vasp-outcar` skill teaches the agent to search an OUTCAR with `grep`, `tail` and `awk` where it lives, rather than MK parsing it; its commands are tested against a real OUTCAR. `mk inspect-output` now reads whole outputs line by line, so a completion marker past the old 2 MiB limit is no longer missed (PR #11)

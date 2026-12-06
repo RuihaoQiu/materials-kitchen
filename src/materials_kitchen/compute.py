@@ -8,6 +8,26 @@ import subprocess
 from materials_kitchen import config
 from materials_kitchen.engines import BACKENDS
 
+PLAIN_NAME = re.compile(r"[A-Za-z0-9_./+-]+")
+SCHEDULERS = {
+    "slurm": {
+        "job_id": r"[0-9]+(?:_[0-9]+)?",
+        "list": ["sinfo", "--noheader", "--format=%P|%a|%l|%D|%G"],
+        "job": ["squeue", "--noheader", "--format=%i|%T|%M", "--jobs"],
+    },
+    "lsf": {
+        "job_id": r"[0-9]+(?:\[[0-9]+\])?",
+        "list": ["bqueues", "-noheader", "-o", "queue_name status njobs pend run delimiter='|'"],
+        "job": ["bjobs", "-noheader", "-o", "jobid stat run_time delimiter='|'"],
+    },
+}
+
+
+def plain_name(value, what):
+    if value.startswith("-") or not PLAIN_NAME.fullmatch(value):
+        raise ValueError(f"remote {what} must be a plain name or path")
+    return value
+
 
 def compute_inventory():
     """Check configured engine names on the approved remote host."""
@@ -18,11 +38,22 @@ def compute_inventory():
     for name, item in BACKENDS.items():
         if "command" not in item:
             continue
-        binary = config.setting(f"REMOTE_{item['setting']}") or item["command"]
-        if binary.startswith("-") or not re.fullmatch(r"[A-Za-z0-9_./+-]+", binary):
-            raise ValueError("remote executable must be a command name or path")
-        remote[name] = remote_read(host, ["command", "-v", binary])
+        remote[name] = remote_engine_check(host, item["setting"], item["command"])
     return remote
+
+
+def remote_engine_check(host, setting, default_binary):
+    binary = plain_name(config.setting(f"REMOTE_{setting}") or default_binary, "executable")
+    module = config.setting(f"REMOTE_{setting.removesuffix('_EXECUTABLE')}_MODULE")
+    if module:
+        lookup = f"module load {plain_name(module, 'module')} && command -v {binary}"
+        result = remote_read(host, ["bash", "-lc", lookup])
+    else:
+        result = remote_read(host, ["command", "-v", binary])
+    if result.get("status") == "failed" and not result.get("reason"):
+        loaded = f" after module load {module}" if module else ""
+        result["reason"] = f"{binary} not found on the remote PATH{loaded}"
+    return result
 
 
 def remote_read(host, command):
@@ -41,19 +72,23 @@ def remote_read(host, command):
 
 
 def scheduler_check(job_id=None):
-    if job_id is not None and not re.fullmatch(r"[0-9]+(?:_[0-9]+)?", job_id):
-        raise ValueError("expected a numeric Slurm job ID or array element")
-    command = (
-        ["squeue", "--noheader", "--jobs", job_id, "--format=%i|%T|%M"]
-        if job_id
-        else ["sinfo", "--noheader", "--format=%P|%a|%l|%D|%G"]
-    )
+    name = config.setting("MATERIALS_SCHEDULER") or "slurm"
+    if name not in SCHEDULERS:
+        raise ValueError(f"MATERIALS_SCHEDULER must be one of {', '.join(SCHEDULERS)}")
+    scheduler = SCHEDULERS[name]
+    if job_id is not None and not re.fullmatch(scheduler["job_id"], job_id):
+        raise ValueError(f"expected a {name} job ID")
+    command = [*scheduler["job"], job_id] if job_id else scheduler["list"]
     host = config.setting("MATERIALS_COMPUTE_SSH")
     if host:
-        return remote_read(host, command)
-    if not shutil.which(command[0]):
-        return {"status": "pending", "reason": "configure SSH access or local Slurm client"}
-    return read_command(command)
+        result = remote_read(host, command)
+    elif shutil.which(command[0]):
+        result = read_command(command)
+    else:
+        return {"status": "pending", "reason": f"configure SSH access or a local {name} client"}
+    if job_id and result.get("rows") == []:
+        return {"status": "not found", "reason": f"{name} reports no job {job_id}"}
+    return result
 
 
 def read_command(command):
