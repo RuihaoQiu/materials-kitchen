@@ -183,6 +183,8 @@ Known gaps and finished fixes are tracked in [IMPROVEMENTS.md](IMPROVEMENTS.md);
 
 [AGENTS.md](AGENTS.md) holds the working rules for coding agents: source-first retrieval, provenance, the preparation-only stopping point and the remote-only model policy. Codex reads it directly; Claude Code reads it through [CLAUDE.md](CLAUDE.md). Open the repository folder itself as the agent's project so the instructions load.
 
+Four chefs share the kitchen, each started in its own session with `claude --agent NAME`: `dft-chef`, `md-chef`, `ml-chef` and `taster` (briefs in [`.agents/agents/`](.agents/agents/); see [the brigade](docs/CONCEPTS.md#the-brigade)).
+
 Four local skills need no MCP server or engine. Codex finds them in `.agents/skills/`, Claude Code through the `.claude/skills` link:
 
 - [`general-property-units`](.agents/skills/general-property-units/SKILL.md) checks and converts energy, force, stress and pressure units.

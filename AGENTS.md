@@ -20,6 +20,13 @@
 - Before remote work, read the cluster's notes in `docs/clusters/` (how to reach it, scheduler, modules, POTCARs, storage). When you learn something new about a cluster, add it there, with the date and without secrets.
 - When the owner says they will review something, show it to them. Run review skills such as `general-peer-review` only when asked.
 
+## The brigade
+
+- The owner talks to each chef directly, each in its own session: `claude --agent dft-chef`, `md-chef`, `ml-chef` or `taster`. Their briefs are in `.agents/agents/`. A session started without `--agent` is a general chef and follows the same rules.
+- One task, one chef. The chef writes `Chef: NAME` as the first line of the task's `plan.md` and works only on its own tasks.
+- Stay at your station. When an order belongs to another chef, tell the owner which chef to ask. An order that crosses stations (DFT data, then an ML fit, then MD) becomes a chain of tasks; each report says what the next chef needs and where it is.
+- Each cooking chef submits and cancels its own jobs, each only after the owner approves that job in chat. The taster never cooks: it reviews the task the owner names, writes `review.md` and changes no other chef's files.
+
 ## Improving the kitchen
 
 - While working on a task, do not modify MK's code, tests or house rules. End the task's `report.md` with a short **Kitchen feedback** section (anything missing, awkward or broken in MK, not scientific findings) and add each item under Open in `IMPROVEMENTS.md`.

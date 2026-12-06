@@ -12,6 +12,19 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 
 **The kitchen makes no scientific decisions.** `mk prepare` writes a structure and a *draft* template with `<SELECT>` placeholders rather than silently choosing a cutoff; `mk inspect-output` reports a completion marker and says that it does not establish convergence. Reading the rest of an output is tasting, and tasting is the chef's job: the agent searches the output itself (for VASP, with the `vasp-outcar` skill) and decides what the lines mean. A default hidden in code would be a decision nobody sees. Named presets are acceptable only when the chef selects one explicitly and the task records that choice. Factual checks ("SCF did not converge in 60 steps") are tasting, not deciding.
 
+## The brigade
+
+The kitchen has several chefs. The owner talks to each one directly, in its own session, and each cooks only its own tasks.
+
+| Chef | Start with | Station |
+| --- | --- | --- |
+| DFT chef | `claude --agent dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
+| MD chef | `claude --agent md-chef` | LAMMPS (GPUMD prepared only): equilibration, production runs, properties |
+| ML chef | `claude --agent ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and fitting potentials (no runtime yet) |
+| Taster | `claude --agent taster` | Reviews another chef's task when the owner asks; never cooks |
+
+The briefs live in `.agents/agents/`; Claude Code finds them through the `.claude/agents` link. Every chef shares the same kitchen, house rules and ledger.
+
 ## The cooking loop
 
 | Step | Kitchen station | Commands |
