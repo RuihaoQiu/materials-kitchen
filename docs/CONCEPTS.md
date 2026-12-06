@@ -20,9 +20,9 @@ Materials Kitchen is a kitchen. An AI agent is the chef who cooks in it, and you
 | Fetch ingredients | Pantry and suppliers | `mk source ID … --save --task ID` |
 | Prepare | Prep station | `mk prepare ENGINE FILE --derived-from BUNDLE --task ID`, then `mk attempt record ID PATH...` for the files the chef writes |
 | Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
-| Cook | Remote engines | *not yet implemented; every job will need the owner's approval* |
-| Watch the pot | Scheduler | `mk scheduler` (read-only today) |
-| Taste | Output inspection | `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar` skill |
+| Cook | Remote engines | `mk queues`, `mk preview TASK SCRIPT`, then `mk submit TASK SCRIPT` (LSF; the owner chooses queue and time, and approves every job) |
+| Watch the pot | Scheduler | `mk status TASK`, `mk cancel TASK` |
+| Taste | Output inspection | `mk collect TASK FILE...`, `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar` skill |
 | Change an ingredient and recook | A new attempt | `mk attempt new ID --change "…" --reason "…"` |
 | Review | The recipe history | `mk task show ID` |
 

@@ -1,4 +1,4 @@
-"""Read-only remote compute inspection and a mock job budget."""
+"""Remote compute over SSH: read-only checks, commands, file copies, and a mock job budget."""
 
 import re
 import shlex
@@ -9,6 +9,9 @@ from materials_kitchen import config
 from materials_kitchen.engines import BACKENDS
 
 PLAIN_NAME = re.compile(r"[A-Za-z0-9_./+-]+")
+SSH_OPTIONS = ["-oBatchMode=yes", "-oConnectTimeout=8", "-oStrictHostKeyChecking=yes"]
+TRANSFER_TIMEOUT = 300
+REASON_LIMIT = 500
 SCHEDULERS = {
     "slurm": {
         "job_id": r"[0-9]+(?:_[0-9]+)?",
@@ -83,19 +86,40 @@ def remote_engine_check(host, setting, default_binary):
     return result
 
 
-def remote_read(host, command):
+def checked_host(host):
     if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]*", host):
         raise ValueError("use an SSH config alias or user@hostname")
-    return read_command(
-        [
-            "ssh",
-            "-oBatchMode=yes",
-            "-oConnectTimeout=8",
-            "-oStrictHostKeyChecking=yes",
-            host,
-            shlex.join(command),
-        ]
+    return host
+
+
+def remote_read(host, command):
+    return read_command(["ssh", *SSH_OPTIONS, checked_host(host), shlex.join(command)])
+
+
+def remote_run(host, line):
+    """Run one shell line on the remote host; return its output or raise with its error."""
+    return _transfer(["ssh", *SSH_OPTIONS, checked_host(host), line])
+
+
+def copy_to(host, paths, remote_dir):
+    """Copy local files and folders into an existing remote folder."""
+    return _transfer(
+        ["scp", *SSH_OPTIONS, "-r", *map(str, paths), f"{checked_host(host)}:{remote_dir}/"]
     )
+
+
+def copy_from(host, remote_path, local_path):
+    return _transfer(["scp", *SSH_OPTIONS, f"{checked_host(host)}:{remote_path}", str(local_path)])
+
+
+def _transfer(command):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=TRANSFER_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"{command[0]} timed out after {TRANSFER_TIMEOUT} s") from exc
+    if result.returncode:
+        raise ValueError(f"remote command failed: {result.stderr[:REASON_LIMIT].strip()}")
+    return result.stdout
 
 
 def scheduler_check(job_id=None):

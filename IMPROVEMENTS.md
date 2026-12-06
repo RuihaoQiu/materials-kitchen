@@ -11,7 +11,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 ### Kitchen
 
 - [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
-- [ ] No cooking commands: MK can't submit, watch, collect or cancel a job. Build `mk submit`, `status`, `collect` and `cancel` for LSF (and Slurm), with the budget check and ledger records; each submit and cancel stops for the owner's approval. (Cluster setup, 2026-12-06)
+- [ ] `mk submit` and `mk cancel` support LSF only. Add Slurm (`#SBATCH` lines, `sbatch`, `scancel`) when a Slurm cluster is connected.
 - [ ] CP2K, LAMMPS and GPUMD outputs have no skill like `vasp-outcar`. Write one when a task first needs it.
 - [ ] Attempts can't be compared: `mk task show` lists them but not what differs in their inputs and results.
 - [ ] `source_report.py` is more complicated than its job needs.
@@ -29,6 +29,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Kitchen
 
+- [x] 2026-12-06 Cooking commands for LSF. `mk queues` shows each open queue's free nodes and cores, waiting jobs and run limit; `mk preview TASK SCRIPT` shows what a job script asks for (queue, cores, wall time, core-hours) next to its queue, without changing anything. The owner chooses queue and time per job; there is no standing budget. `mk submit TASK SCRIPT [--potcar-set SET]` requires `#BSUB -q/-n/-W`, copies the attempt's inputs to `runs/TASK/attempt-N/` under the remote root, builds each POTCAR from its `POTCAR.spec` in order and records its TITEL lines and checksum, runs `bsub`, and records the job ID with every input's checksum. `mk status`, `mk collect FILE...` and `mk cancel` work from the recorded job. One submission per attempt; `.claude/settings.json` makes Claude Code ask the owner before every submit and cancel (PR #19)
+  - Eval: asked to run a prepared VASP attempt, the agent shows `mk queues` options with its own wall-time estimate and basis, lets the owner pick, shows `mk preview`, and submits only after approval; the ledger then has `submit` (job ID, POTCAR TITELs) and `collect` (output checksums) entries.
 - [x] 2026-12-06 One remote root, `MATERIALS_REMOTE_ROOT`, holds MK's `library/`, `models/`, `runtimes/` and `runs/` on the cluster (on QiMing, `/work/phy-qiurh/mk`). With no local `VASP_PP_PATH`, the `vasp-potcar` source counts POTCARs in `library/potcars/<set>/<element>/` over SSH, by name only, so POTCARs on the cluster no longer show "pending". `REMOTE-RUNTIMES.md` now describes this layout: knowledge and records on the Mac, licensed and heavy things on the cluster (PR #18)
   - Eval: on a host with `MATERIALS_REMOTE_ROOT` set and POTCARs under its `library/potcars`, `mk source-report` gives `vasp-potcar` a verified remote count, and the agent never reads POTCAR contents beyond TITEL lines it quotes in `decisions.md`.
 - [x] 2026-12-06 `mk scheduler` supports LSF as well as Slurm (`MATERIALS_SCHEDULER=lsf`: `bqueues` for the queue list, `bjobs` for one job), and a job the scheduler doesn't know is reported as "not found" rather than verified. Checked on CCSE QiMing (LSF 10.1) (PR #16)
