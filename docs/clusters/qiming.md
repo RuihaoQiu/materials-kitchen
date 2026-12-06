@@ -32,6 +32,29 @@ Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands r
   ```
   Use `vasp_std` for a k-point mesh; `vasp_gam` is Γ-only.
 
+### Running with MK on v3-64
+
+The owner picks the queue and time for each job after seeing `mk queues` and the agent's estimate; `v3-64` is often a good fit for small VASP jobs because it usually has many idle nodes (174 of 220 on 2026-12-06). Its nodes are Xeon E5 v3, 24 cores and 64 GB each. The VASP build for them is `vasp.6.3.0-e5`, which has no module; load the three modules from CCSE's own `v3-64` test (`/share/apps/vasp/vasp.6.3.0-e5/vasp_test/test_e5.lsf`). With them every library resolves. CCSE's test ran SCF steps but has no completion marker, so the first finished run on this build is still to come.
+
+The agent writes the job script into the attempt's inputs, next to INCAR. MK only reads `-q`, `-n` and `-W`, and requires all three:
+
+```sh
+#!/bin/bash
+#BSUB -J batio3-a1
+#BSUB -q v3-64
+#BSUB -n 24
+#BSUB -R "span[ptile=24]"
+#BSUB -W 2:00
+#BSUB -o %J.out
+#BSUB -e %J.err
+cd $LS_SUBCWD
+module purge
+module load compiler/2022.1.0 mpi/2021.6.0 mkl/2022.2.0
+mpirun -machinefile $LSB_DJOB_HOSTFILE -np 24 /share/apps/vasp/vasp.6.3.0-e5/bin/vasp_std > vasp.log 2>&1
+```
+
+Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner approves: `mk submit TASK attempts/N/inputs/vasp/job.lsf --potcar-set potpaw_PBE`, then `mk status TASK`, and `mk collect TASK vasp/OUTCAR vasp/CONTCAR vasp/vasp.log`.
+
 ## Engines
 
 | Engine | Load | Executable | Notes |

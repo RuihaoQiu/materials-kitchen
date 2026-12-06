@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from materials_kitchen import checks, compute, engines, pinned, sources, storage, tasks
+from materials_kitchen import checks, compute, cooking, engines, pinned, sources, storage, tasks
 
 PACKAGE_NAME = "materials_kitchen"
 FULL_EXTRA_HINT = "install the full extra with `uv sync --all-extras`"
@@ -45,6 +45,31 @@ def handle_remote_inventory(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_scheduler(args: argparse.Namespace) -> dict[str, Any]:
     return compute.scheduler_check(args.job_id)
+
+
+def handle_submit(args: argparse.Namespace) -> dict[str, Any]:
+    root, task, attempt = _task_context(args)
+    return cooking.submit(root, task, attempt, args.script, args.potcar_set)
+
+
+def handle_queues(args: argparse.Namespace) -> dict[str, Any]:
+    return {"queues": cooking.queues()}
+
+
+def handle_preview(args: argparse.Namespace) -> dict[str, Any]:
+    return cooking.preview(*_task_context(args), args.script)
+
+
+def handle_status(args: argparse.Namespace) -> dict[str, Any]:
+    return cooking.status(*_task_context(args))
+
+
+def handle_collect(args: argparse.Namespace) -> dict[str, Any]:
+    return cooking.collect(*_task_context(args), args.files)
+
+
+def handle_cancel(args: argparse.Namespace) -> dict[str, Any]:
+    return cooking.cancel(*_task_context(args))
 
 
 def handle_fetch_pinned(args: argparse.Namespace) -> dict[str, Any]:
@@ -285,7 +310,42 @@ def build_parser() -> argparse.ArgumentParser:
     scheduler = commands.add_parser("scheduler")
     scheduler.add_argument("--job-id")
     scheduler.set_defaults(handler=handle_scheduler)
+    _add_cooking_parsers(commands)
     return parser
+
+
+def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
+    submit = commands.add_parser(
+        "submit", help="send an attempt to the cluster and run its job script (owner approves)"
+    )
+    submit.add_argument("task")
+    submit.add_argument("script", type=Path, help="job script inside the attempt's inputs")
+    submit.add_argument("--potcar-set", help="POTCAR library set, e.g. potpaw_PBE")
+    commands.add_parser(
+        "queues", help="free nodes, cores, waiting jobs and run limit of each open queue"
+    ).set_defaults(handler=handle_queues)
+    preview = commands.add_parser(
+        "preview", help="what a job script asks for next to its queue's free capacity; no changes"
+    )
+    preview.add_argument("task")
+    preview.add_argument("script", type=Path)
+    collect = commands.add_parser("collect", help="copy named files back from the run folder")
+    collect.add_argument("task")
+    collect.add_argument("files", nargs="+", help="paths inside the run folder, e.g. vasp/OUTCAR")
+    status = commands.add_parser("status", help="scheduler state of the attempt's job")
+    status.add_argument("task")
+    cancel = commands.add_parser("cancel", help="kill the attempt's job (owner approves)")
+    cancel.add_argument("task")
+    handlers = {
+        submit: handle_submit,
+        preview: handle_preview,
+        collect: handle_collect,
+        status: handle_status,
+        cancel: handle_cancel,
+    }
+    for parser, handler in handlers.items():
+        parser.add_argument("--attempt", type=int, help="attempt (default: the latest)")
+        parser.set_defaults(handler=handler)
 
 
 def _add_models_parser(commands: argparse._SubParsersAction) -> None:

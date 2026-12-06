@@ -1,0 +1,227 @@
+"""Cooking on the cluster: submit an attempt, watch it, collect its outputs, or cancel it.
+
+The chef writes the job script and chooses every setting in it; the owner decides, job by job,
+which queue and how much time to spend, after seeing what is free (`queues`, `preview`). The
+kitchen reads the request from the script, moves files, and records each step in the ledger.
+"""
+
+import re
+import shlex
+from pathlib import Path
+from typing import Any
+
+from materials_kitchen import compute, config, tasks
+
+JOB_SUBMITTED = re.compile(r"Job <([0-9]+)> is submitted")
+RELATIVE_PATH = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*")
+WALL_TIME = re.compile(r"(?:([0-9]+):)?([0-9]+)")
+REQUIRED_OPTIONS = ("-q", "-n", "-W")
+POTCAR_SPEC = "POTCAR.spec"
+MINUTES_PER_HOUR = 60
+# One line per open queue: name|nodes|cores per node|idle nodes|free cores|pending jobs|run limit
+QUEUE_CAPACITY = r"""
+for q in $(bqueues -u $USER -o 'queue_name status' -noheader | awk '$2 ~ /^Open/ {print $1}'); do
+  hosts=$(bqueues -l $q | awk '/^HOSTS:/ {$1=""; print}' | tr -d /)
+  limit=$(bqueues -l $q | awk '/RUNLIMIT/ {getline; print $1; exit}')
+  pending=$(bqueues -o pend -noheader $q)
+  bhosts -w $hosts 2>/dev/null | awk -v q=$q -v limit="$limit" -v pending="$pending" '
+    NR > 1 && $2 !~ /unavail|Adm/ {n++; per=$4; f=$4-$5; if (f > 0) free+=f; if ($5 == 0) idle++}
+    END {printf "%s|%d|%d|%d|%d|%d|%s\n", q, n, per, idle, free, pending, limit}'
+done
+"""
+
+
+def submit(
+    root: Path, task_id: str, attempt: int, script: Path, potcar_set: str | None
+) -> dict[str, Any]:
+    """Send an attempt's inputs to its own run folder, build POTCARs there, and run bsub."""
+    _require_lsf()
+    inputs = (tasks.attempt_folder(root, task_id, attempt) / "inputs").resolve()
+    script = _job_script(root, task_id, attempt, script)
+    if _submission(root, task_id, attempt):
+        raise ValueError(f"attempt {attempt} was already submitted; recook with `mk attempt new`")
+    request = job_request(script)
+    specs = sorted(inputs.rglob(POTCAR_SPEC))
+    if specs and not potcar_set:
+        raise ValueError("the inputs have a POTCAR.spec; choose the library set with --potcar-set")
+    host, run_dir = _host(), run_folder(task_id, attempt)
+    compute.remote_run(host, f"mkdir -p {run_dir.rsplit('/', 1)[0]} && mkdir {run_dir}")
+    compute.copy_to(host, sorted(inputs.iterdir()), run_dir)
+    potcars = [_assemble_potcar(host, run_dir, inputs, spec, potcar_set) for spec in specs]
+    script_dir = _relative(script.parent, inputs)
+    output = compute.remote_run(host, f"cd {run_dir}/{script_dir} && bsub < {script.name}")
+    submitted = JOB_SUBMITTED.search(output)
+    if not submitted:
+        raise ValueError(f"bsub did not report a job ID: {output.strip()[:200]}")
+    result = {"job_id": submitted[1], "remote_dir": run_dir, "potcars": potcars}
+    arguments = {"script": _relative(script, inputs), "potcar_set": potcar_set} | request
+    files = tasks.file_records(root, [inputs])
+    tasks.record(root, task_id, attempt, "submit", inputs=files, arguments=arguments, result=result)
+    return {"task": task_id, "attempt": attempt} | request | result
+
+
+def status(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
+    job_id = _job_id(root, task_id, attempt)
+    return {"job_id": job_id} | compute.scheduler_check(job_id)
+
+
+def cancel(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
+    _require_lsf()
+    job_id = _job_id(root, task_id, attempt)
+    message = compute.remote_run(_host(), f"bkill {job_id}").strip()
+    result = {"job_id": job_id, "message": message}
+    tasks.record(root, task_id, attempt, "cancel", result=result)
+    return {"task": task_id, "attempt": attempt} | result
+
+
+def collect(root: Path, task_id: str, attempt: int, names: list[str]) -> dict[str, Any]:
+    """Copy the named files from the attempt's run folder into its outputs folder."""
+    _job_id(root, task_id, attempt)
+    for name in names:
+        if not RELATIVE_PATH.fullmatch(name):
+            raise ValueError(f"{name!r} must be a plain path inside the run folder")
+    host, run_dir = _host(), run_folder(task_id, attempt)
+    outputs = tasks.attempt_folder(root, task_id, attempt) / "outputs"
+    collected = []
+    for name in names:
+        local = outputs / name
+        local.parent.mkdir(parents=True, exist_ok=True)
+        compute.copy_from(host, f"{run_dir}/{name}", local)
+        collected.append(local)
+    files = tasks.file_records(root, collected)
+    tasks.record(root, task_id, attempt, "collect", outputs=files, arguments={"files": names})
+    return {"task": task_id, "attempt": attempt, "collected": files}
+
+
+def job_request(script: Path) -> dict[str, Any]:
+    """Read the queue, cores and wall time a job script asks for from its #BSUB lines."""
+    options: dict[str, str] = {}
+    for line in script.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("#BSUB"):
+            continue
+        words = shlex.split(line.removeprefix("#BSUB"), comments=True)
+        if words and words[0] in REQUIRED_OPTIONS:
+            if words[0] in options or len(words) < 2:
+                raise ValueError(f"{script.name}: give #BSUB {words[0]} exactly once, with a value")
+            options[words[0]] = words[1]
+    missing = [option for option in REQUIRED_OPTIONS if option not in options]
+    if missing:
+        raise ValueError(f"{script.name} must set #BSUB {' '.join(missing)}")
+    wall = WALL_TIME.fullmatch(options["-W"])
+    if not options["-n"].isdigit() or not wall:
+        raise ValueError(f"{script.name}: -n must be a core count and -W [hours:]minutes")
+    minutes = int(wall[1] or 0) * MINUTES_PER_HOUR + int(wall[2])
+    cores = int(options["-n"])
+    return {
+        "queue": options["-q"],
+        "cores": cores,
+        "wall_minutes": minutes,
+        "core_hours": round(cores * minutes / MINUTES_PER_HOUR, 2),
+    }
+
+
+def queues() -> list[dict[str, Any]]:
+    """Free capacity right now in every LSF queue open to this account."""
+    _require_lsf()
+    rows = []
+    for line in compute.remote_run(_host(), QUEUE_CAPACITY).splitlines():
+        name, *numbers, limit = line.split("|")
+        nodes, per_node, idle, free, pending = map(int, numbers)
+        rows.append(
+            {
+                "queue": name,
+                "nodes": nodes,
+                "cores_per_node": per_node,
+                "idle_nodes": idle,
+                "free_cores": free,
+                "pending_jobs": pending,
+                "run_limit_hours": round(float(limit) / MINUTES_PER_HOUR, 1) if limit else None,
+            }
+        )
+    return rows
+
+
+def preview(root: Path, task_id: str, attempt: int, script: Path) -> dict[str, Any]:
+    """What a job script asks for, next to what its queue has free now. Changes nothing."""
+    request = job_request(_job_script(root, task_id, attempt, script))
+    row = next((row for row in queues() if row["queue"] == request["queue"]), None)
+    warnings = []
+    if row is None:
+        warnings.append(f"queue {request['queue']} is not open to this account")
+    elif row["run_limit_hours"] and request["wall_minutes"] > row["run_limit_hours"] * 60:
+        warnings.append(f"wall time is over the queue's run limit of {row['run_limit_hours']} h")
+    elif request["cores"] > row["free_cores"]:
+        warnings.append("fewer cores are free than requested now, so the job will wait")
+    return request | {"queue_now": row, "warnings": warnings}
+
+
+def run_folder(task_id: str, attempt: int) -> str:
+    root = compute.remote_root()
+    if not root:
+        raise ValueError("set MATERIALS_REMOTE_ROOT to the remote folder that holds runs/")
+    return f"{root}/runs/{task_id}/attempt-{attempt}"
+
+
+def _assemble_potcar(
+    host: str, run_dir: str, inputs: Path, spec: Path, potcar_set: str
+) -> dict[str, Any]:
+    """Concatenate the library POTCARs named in a spec, in its order, next to the spec."""
+    elements = [line.strip() for line in spec.read_text(encoding="utf-8").splitlines()]
+    elements = [element for element in elements if element]
+    for name in [potcar_set, *elements]:
+        if not RELATIVE_PATH.fullmatch(name) or "/" in name:
+            raise ValueError(f"{name!r} is not a plain POTCAR set or element name")
+    library = f"{compute.remote_root()}/{compute.POTCAR_LIBRARY}/{potcar_set}"
+    sources = " ".join(f"{library}/{element}/POTCAR" for element in elements)
+    folder = _relative(spec.parent, inputs)
+    line = f"cd {run_dir}/{folder} && cat {sources} > POTCAR && grep -h TITEL POTCAR"
+    output = compute.remote_run(host, f"{line} && sha256sum POTCAR").splitlines()
+    titels = [entry.strip() for entry in output if "TITEL" in entry]
+    if len(titels) != len(elements):
+        raise ValueError(f"POTCAR in {folder} has {len(titels)} TITEL lines for {elements}")
+    return {
+        "folder": folder,
+        "elements": elements,
+        "titel": titels,
+        "sha256": output[-1].split()[0],
+    }
+
+
+def _job_script(root: Path, task_id: str, attempt: int, script: Path) -> Path:
+    inputs = (tasks.attempt_folder(root, task_id, attempt) / "inputs").resolve()
+    script = script.resolve()
+    if not script.is_file() or not script.is_relative_to(inputs):
+        raise ValueError(f"the job script must be a file in attempt {attempt}'s inputs folder")
+    return script
+
+
+def _relative(path: Path, inputs: Path) -> str:
+    relative = path.relative_to(inputs).as_posix()
+    if relative != "." and not RELATIVE_PATH.fullmatch(relative):
+        raise ValueError(f"{relative!r} must use only letters, digits and . _ + -")
+    return relative
+
+
+def _submission(root: Path, task_id: str, attempt: int) -> dict[str, Any] | None:
+    entries = tasks.ledger_entries(root, task_id)
+    submits = [e for e in entries if e["action"] == "submit" and e["attempt"] == attempt]
+    return submits[-1] if submits else None
+
+
+def _job_id(root: Path, task_id: str, attempt: int) -> str:
+    submission = _submission(root, task_id, attempt)
+    if not submission:
+        raise ValueError(f"attempt {attempt} of {task_id} has not been submitted")
+    return submission["result"]["job_id"]
+
+
+def _host() -> str:
+    host = config.setting("MATERIALS_COMPUTE_SSH")
+    if not host:
+        raise ValueError("set MATERIALS_COMPUTE_SSH to the cluster's SSH alias")
+    return host
+
+
+def _require_lsf() -> None:
+    if config.setting("MATERIALS_SCHEDULER") != "lsf":
+        raise ValueError("submit and cancel support LSF only so far (MATERIALS_SCHEDULER=lsf)")

@@ -120,7 +120,7 @@ Model weights and scientific execution are remote-only; see [remote runtime orga
 | LAMMPS | Data/input scaffold, output-marker inspection | Executable with required packages, potential, units, atom style |
 | GPUMD | Structure/input scaffold, thermo-row inspection | GPU/CUDA executable, compatible NEP model and species order |
 | ML | NEP header reader; PyTorch runtime description | Selected model, isolated runtime, approved compute |
-| Slurm or LSF / SSH | Read-only `remote-inventory` (with modules) and `scheduler` queries; mock budget | Approved SSH route, trusted host key, real scheduler |
+| Slurm or LSF / SSH | Read-only `remote-inventory` (with modules) and `scheduler` queries; LSF `submit`, `status`, `collect`, `cancel` | Approved SSH route, trusted host key, real scheduler |
 
 SSH checks use batch mode and strict host-key verification. Job submission, cancellation and budget enforcement are deferred until server access and job policy exist.
 
@@ -140,6 +140,11 @@ SSH checks use batch mode and strict host-key verification. Job submission, canc
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the remote host |
 | `mk scheduler [--job-id ID]` | Read-only Slurm partition or LSF queue list, or one job's status |
+| `mk queues` | Free nodes and cores, waiting jobs and run limit of every LSF queue open to the account |
+| `mk preview TASK SCRIPT` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity, with warnings; changes nothing |
+| `mk submit TASK SCRIPT [--potcar-set SET]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. LSF only; needs the owner's approval |
+| `mk status TASK` / `mk cancel TASK` | Scheduler state of the attempt's job / kill it (cancel needs the owner's approval) |
+| `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums |
 | `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--derived-from BUNDLE]` | Write a structure and draft input scaffold |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
 
