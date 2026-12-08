@@ -38,6 +38,7 @@ cp .env.example .env
 | `VASP_EXECUTABLE`, `CP2K_EXECUTABLE`, `LAMMPS_EXECUTABLE`, `GPUMD_EXECUTABLE` | Engine command names for this host's inventory |
 | `REMOTE_VASP_EXECUTABLE` (and `REMOTE_` for each engine above) | Engine command names on the cluster |
 | `REMOTE_VASP_MODULE` (and `REMOTE_CP2K_MODULE`, ...) | Module to load before looking for that engine on the cluster, e.g. `vasp/6.3.0_amd` |
+| `REMOTE_TOOL_<NAME>` | Absolute path of a helper tool on the cluster that a chef may start with `mk tool-run TASK <name>`, e.g. `REMOTE_TOOL_VASPKIT`. A tool with no setting is refused |
 | `MATERIALS_SCHEDULER` | `slurm` (default) or `lsf` |
 
 Keep credentials out of URLs, command arguments, reports and commits.

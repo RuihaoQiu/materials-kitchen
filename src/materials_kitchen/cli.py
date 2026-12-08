@@ -21,6 +21,7 @@ from materials_kitchen import (
     storage,
     structures,
     tasks,
+    tool_runs,
 )
 
 PACKAGE_NAME = "materials_kitchen"
@@ -85,6 +86,11 @@ def handle_collect(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_remote_read(args: argparse.Namespace) -> dict[str, Any]:
     return cooking.read_run_folder(*_task_context(args), args.remote_command)
+
+
+def handle_tool_run(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    return tool_runs.run(root, args.task, args.tool, args.input, args.files)
 
 
 def handle_cancel(args: argparse.Namespace) -> dict[str, Any]:
@@ -402,6 +408,16 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
         metavar="COMMAND",
         help="after --, e.g. -- grep -c 'General timing' vasp/OUTCAR",
     )
+    tool_run = commands.add_parser(
+        "tool-run", help="run a helper tool the owner listed (vaspkit) on task files, on record"
+    )
+    tool_run.add_argument("task")
+    tool_run.add_argument("tool", help="a tool listed as REMOTE_TOOL_<NAME>, e.g. vaspkit")
+    tool_run.add_argument("files", nargs="+", type=Path, help="task files the tool reads")
+    tool_run.add_argument(
+        "--input", action="append", default=[], help="one line of the tool's stdin, e.g. 303"
+    )
+    tool_run.set_defaults(handler=handle_tool_run)
     status = commands.add_parser("status", help="scheduler state of the attempt's job")
     status.add_argument("task")
     cancel = commands.add_parser("cancel", help="kill the attempt's job (owner approves)")
