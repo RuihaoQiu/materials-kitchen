@@ -124,9 +124,40 @@ def file_records(root: Path, paths: list[Path]) -> list[dict[str, str]]:
     ]
 
 
+def task_paths(root: Path, task_id: str, paths: list[Path]) -> list[Path]:
+    """Read a relative path from the current folder when it is there, else from the task's."""
+    folder = task_folder(root, task_id)
+    return [path if path.is_absolute() or path.exists() else folder / path for path in paths]
+
+
+def attempt_for(root: Path, task_id: str, asked: int | None, paths: list[Path]) -> int:
+    """Return the attempt asked for, else the one the paths are in, else the latest."""
+    named = _attempt_named_by(root, task_id, paths) if asked is None else asked
+    return resolve_attempt(root, task_id, named)
+
+
+def _attempt_named_by(root: Path, task_id: str, paths: list[Path]) -> int | None:
+    """Return the attempt whose folder holds the paths, or None when they name no attempt."""
+    attempts = (task_folder(root, task_id) / ATTEMPTS).resolve()
+    named = set()
+    for path in paths:
+        parts = path.resolve().relative_to(attempts).parts if _inside(path, attempts) else ()
+        if parts and parts[0].isdigit():
+            named.add(int(parts[0]))
+    if len(named) > 1:
+        listed = ", ".join(map(str, sorted(named)))
+        raise ValueError(f"the paths are in attempts {listed}; choose one with --attempt")
+    return named.pop() if named else None
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    return path.resolve().is_relative_to(folder)
+
+
 def task_files(root: Path, task_id: str, paths: list[Path]) -> list[Path]:
     """Return the given paths after checking each exists inside the task's folder."""
     folder = task_folder(root, task_id).resolve()
+    paths = task_paths(root, task_id, paths)
     for path in paths:
         if not path.exists():
             raise ValueError(f"{path} does not exist")
