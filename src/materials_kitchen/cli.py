@@ -13,6 +13,7 @@ from materials_kitchen import (
     attempts,
     checks,
     compute,
+    config,
     cooking,
     engines,
     pinned,
@@ -34,6 +35,10 @@ SECRET_PARAMETER = re.compile(r"key|token|secret|password|signature", re.IGNOREC
 
 def handle_init(args: argparse.Namespace) -> dict[str, Any]:
     return {"storage": str(storage.ensure_layout())}
+
+
+def handle_settings(args: argparse.Namespace) -> dict[str, Any]:
+    return {"settings": config.setting_sources()}
 
 
 def handle_catalog(args: argparse.Namespace) -> dict[str, Any]:
@@ -341,6 +346,7 @@ def build_parser() -> argparse.ArgumentParser:
     simple = {
         "init": handle_init,
         "catalog": handle_catalog,
+        "settings": handle_settings,
         "inventory": handle_inventory,
         "remote-inventory": handle_remote_inventory,
     }
@@ -530,9 +536,21 @@ def _add_engine_parsers(commands: argparse._SubParsersAction) -> None:
     nep.set_defaults(handler=handle_inspect_nep)
 
 
+def _parse(parser: argparse.ArgumentParser, argv: list[str] | None) -> argparse.Namespace:
+    """Parse the command line; prepare's output folder may also follow its options."""
+    args, extra = parser.parse_known_args(argv)
+    # argparse fills an optional positional before the options, then rejects it after them.
+    if args.command == "prepare" and args.output is None and len(extra) == 1:
+        if not extra[0].startswith("-"):
+            args.output, extra = Path(extra[0]), []
+    if extra:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
+    return args
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = _parse(parser, argv)
     if args.command == "source-report":
         from materials_kitchen import source_report
 

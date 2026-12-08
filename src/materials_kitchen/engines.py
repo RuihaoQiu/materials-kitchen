@@ -43,6 +43,8 @@ INPUTS = {
 PLAIN_STRUCTURE = "structure"
 PLAIN_STRUCTURE_FILE = ("structure.extxyz", "extxyz")
 PREPARE_TARGETS = (*INPUTS, PLAIN_STRUCTURE)
+# A LAMMPS data file names each type's mass; only eam/alloy-style pair styles set their own.
+WRITE_OPTIONS = {"lammps-data": {"masses": True}}
 
 
 def prepare(engine, atoms, output, *, source=None):
@@ -53,7 +55,10 @@ def prepare(engine, atoms, output, *, source=None):
     else:
         filename, format_name, template, content = INPUTS[engine]
     output.mkdir(parents=True, exist_ok=False)
-    write(output / filename, atoms, format=format_name)
+    structure = atoms.copy()
+    # Velocities (a CONTCAR's last block) are not structure; a recook keeps them with --use.
+    structure.set_momenta(None)
+    write(output / filename, structure, format=format_name, **WRITE_OPTIONS.get(format_name, {}))
     if template:
         (output / template).write_text(content, encoding="utf-8")
     record = {

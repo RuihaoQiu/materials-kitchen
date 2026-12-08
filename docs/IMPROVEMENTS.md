@@ -15,21 +15,16 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 - [ ] CP2K and GPUMD outputs (including NEP training's `loss.out`) have no skill like `vasp-outcar`. Write one when a task first produces a real output, and test its commands against that output.
 - [ ] `source_report.py` is more complicated than its job needs.
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
-- [ ] No `mk` command shows which settings are configured; `mk catalog` lists setting names but not whether each is set. (batio3-tetragonal-relax)
 - [ ] COD didn't respond (ReadTimeout), and the COD connector can only fetch a CIF by ID, not search by formula. (batio3-tetragonal-relax)
 - [ ] `mk prepare vasp` rewrites the POSCAR in Cartesian coordinates and leaves an `INCAR.template` next to the chef's INCAR; the template is noise once INCAR exists. (si-lattice-pbe)
 - [ ] `mk collect` needs exact file names, and MK can't list a run folder, so the chef falls back to a raw `ssh ls`. (si-lattice-pbe)
 - [ ] `mk models plan` has no `--task`; the plan file lands in `.kitchen/models/plans/` and `mk attempt record` refuses it as outside the task, so it must be copied into the task by hand to reach the ledger. (si-mlip-check)
-- [ ] `mk models browse` fails with a bare "GitHub metadata returned HTTP 429" on unauthenticated API calls, with no hint about a token setting or retrying. (si-mlip-check)
-- [ ] `mk prepare lammps` writes `in.lammps.template` next to the chef's own input, and its data file has no `Masses` section (fine for eam/alloy, which sets masses, but not for other pair styles). (cu-eam-md)
+- [ ] `mk prepare lammps` writes `in.lammps.template` next to the chef's own input. (cu-eam-md)
 - [ ] The NIST connector saves IPR pages as raw HTML; the computed reference properties (a0, E_coh, Cij) needed for acceptance criteria can only be pulled out by ad-hoc parsing. (cu-eam-md)
 - [ ] `mk preview` compares a job with queue-wide totals only (`v3-64`: 2036 free cores but 5213 pending jobs), so it can't say whether a 4-core, 15-minute job would start soon. (si-mlip-check)
-- [ ] `mk submit` uploads and records everything under `inputs/`, including `__pycache__/*.pyc` left by a local compile check; it doesn't skip caches or other junk files. (si-mlip-check)
-- [ ] `mk prepare vasp` on a CONTCAR copies its zero-velocity block into the new POSCAR (a second `Cartesian` block of zeros); the chef strips it by hand. (si-bands-pbe)
 - [ ] Running a helper tool on the cluster for input generation (vaspkit) leaves no record in MK: the command, its stdin and the files it wrote or deleted live only in `decisions.md`, and the outputs come back by raw `scp -O`. (si-bands-pbe)
 - [ ] `mk attempt new --use vasp/CHGCAR=vasp/CHGCAR` routes the density through the laptop (`mk collect` down, `mk submit` back up); fine for small cells, heavy for large CHGCARs. No way to reuse a parent's remote output in place. (si-bands-pbe)
 - [ ] Attempts collected before usage recording existed show `usage: null` in `mk task show`, with no way to backfill from their already-collected `.out` files. (si-bands-pbe)
-- [ ] `mk prepare ENGINE BUNDLE --record ID OUTPUT` fails with "unrecognized arguments" when the output folder follows the options; it must come before them. (cu-vacancy-eam)
 
 ### Agent
 
@@ -40,6 +35,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Kitchen
 
+- [x] 2026-12-08 Six small fixes. `mk prepare` takes its output folder after the options too (cu-vacancy-eam); writes the structure without a CONTCAR's velocity block (si-bands-pbe); and writes LAMMPS data files with a `Masses` section (cu-eam-md). `mk submit` removes `__pycache__`, `.pyc` and `.DS_Store` from the inputs before copying and recording, and lists them (si-mlip-check). `mk models browse` says GitHub is rate-limiting and to retry later on HTTP 429 (si-mlip-check). New `mk settings` shows whether each setting in `.env.example` is set, in the environment or `.env`, never its value (batio3-tetragonal-relax). PR #43.
+  - Eval: a chef prepares from a CONTCAR or a bundle with the output folder anywhere on the line and never edits the POSCAR or data file by hand; no submitted run folder or ledger holds a cache file; and during setup the agent checks settings with `mk settings` instead of reading `.env`.
 - [x] 2026-12-08 Task paths and attempts resolve the same way. `mk attempt record`, `mk preview` and `mk submit` take a path from the task's folder (`attempts/1/inputs/vasp/job.lsf`) as well as from the current folder, and act on the attempt the path is in, so attempt 1 no longer needs `--attempt 1` once attempt 2 exists; an explicit `--attempt` still wins, and a script from another attempt is refused. Recording paths from two attempts at once asks for `--attempt` (cu-vacancy-eam, cu-vacancy-mace). PR #41.
   - Eval: a chef working from the repository root previews, submits and records with paths as `docs/clusters/qiming.md` writes them (`attempts/N/...`), with no "does not exist" or "must be a file in attempt N's inputs folder" errors and no `--attempt` for an earlier attempt; each ledger entry lands on the attempt its files are in.
 - [x] 2026-12-08 MP material IDs match in either form. MP now returns AlphaID IDs (`mp-aaaaaabe`, the legacy number in base 26 with a = 0), so `--record mp-30` was refused for a bundle holding `mp-aaaaaabe`, and a fetch of `mp-149` listed it under `requested_ids_not_returned` when it came back as `mp-aaaaaaft`. `mk prepare --record` and the bundle's provenance now compare IDs by prefix and number; a different number is still refused (cu-vacancy-eam, cu-vacancy-mace, si-lattice-pbe). PR #40.

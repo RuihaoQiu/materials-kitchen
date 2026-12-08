@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 from ase.io import read, write
 from pymatgen.core import Lattice, Structure
+from pymatgen.io.ase import AseAtomsAdaptor
 
 from materials_kitchen import cli, sources, storage, tasks
 from materials_kitchen.paths import FIXTURES_DIR
@@ -208,3 +210,23 @@ def test_mp_bundle_counts_an_alpha_id_as_the_legacy_id_requested(root: Path, cap
     bundle = save_mp(capsys, mp_response(("mp-aaaaaaft", SILICON)), "material_ids=mp-149")
     record = storage.verified_bundle(Path(bundle["bundle"]))
     assert "requested_ids_not_returned" not in record
+
+
+def test_prepare_takes_the_output_folder_after_the_options(
+    root: Path, capsys, tmp_path_factory
+) -> None:
+    bundle = save_mp(capsys, mp_response(("mp-149", SILICON)), "material_ids=mp-149")["bundle"]
+    output = tmp_path_factory.mktemp("prepared") / "vasp"
+    run(capsys, "prepare", "vasp", bundle, "--record", "mp-149", str(output))
+    assert (output / "POSCAR").is_file()
+
+
+def test_prepare_leaves_a_contcars_velocities_behind(root: Path, capsys, tmp_path_factory) -> None:
+    folder = tmp_path_factory.mktemp("run")
+    relaxed = AseAtomsAdaptor.get_atoms(SILICON)
+    relaxed.set_velocities(np.zeros((len(relaxed), 3)))  # VASP's CONTCAR carries this block
+    write(folder / "CONTCAR", relaxed, format="vasp")
+    run(
+        capsys, "prepare", "vasp", str(folder / "CONTCAR"), str(folder / "vasp"), "--format", "vasp"
+    )
+    assert not read(folder / "vasp" / "POSCAR", format="vasp").has("momenta")

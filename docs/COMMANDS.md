@@ -84,6 +84,7 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | Command | Purpose |
 | --- | --- |
 | `mk catalog` | Sources, engine backends and model repositories with their settings |
+| `mk settings` | Each setting `.env.example` names, and whether it is set in the environment, in `.env`, or not at all; never its value |
 | `mk source ID [--param K=V] [--url URL] [--file NAME] [--save]` | Probe or query a source, or read a file from a configured folder |
 | `mk source-report` | Probe all public sources and write a connection report |
 | `mk models repos` / `browse REPO` / `plan REPO ... [--save]` | Model repository metadata and selection plans |
@@ -100,7 +101,7 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk scheduler [--job-id ID]` | Read-only Slurm partition or LSF queue list, or one job's status |
 | `mk queues` | Free nodes and cores, waiting jobs and run limit of every LSF queue open to the account |
 | `mk preview TASK SCRIPT [--attempt N]` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity, with warnings; changes nothing |
-| `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. LSF only; needs the owner's approval |
+| `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. `__pycache__` folders, `.pyc` and `.DS_Store` files in the inputs are removed first and listed. LSF only; needs the owner's approval |
 | `mk status TASK` / `mk cancel TASK` | Scheduler state of the attempt's job / kill it (cancel needs the owner's approval) |
 | `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums; an LSF job report among them records the job's actual use |
 | `mk attempt outcome TASK passed\|failed --note TEXT [--attempt N]` | Record the chef's verdict on an attempt against the plan's criteria; a later verdict is shown, the earlier kept |
