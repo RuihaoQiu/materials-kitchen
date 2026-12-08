@@ -33,6 +33,6 @@
 
 ## Improving the kitchen
 
-- While working on a task, do not modify MK's code, tests or house rules. End the task's `report.md` with a short **Kitchen feedback** section (anything missing, awkward or broken in MK, not scientific findings) and add each item under Open in `IMPROVEMENTS.md`.
+- While working on a task, do not modify MK's code, tests or house rules. End the task's `report.md` with a short **Kitchen feedback** section (anything missing, awkward or broken in MK, not scientific findings) and add each item under Open in `docs/IMPROVEMENTS.md`.
 - Fix kitchen problems in a separate session on a branch: write a test that fails without the fix, then the fix, then run `uv run pytest` and `uv run ruff check .`, and open a PR for the owner to review. Agent problems are fixed in `AGENTS.md`, `docs/` or a skill instead.
-- When a fix closes an item, move it to Done in `IMPROVEMENTS.md` with the date and PR, and add its **Eval** line: what a future end-to-end check of the agent and kitchen should verify.
+- When a fix closes an item, move it to Done in `docs/IMPROVEMENTS.md` with the date and PR, and add its **Eval** line: what a future end-to-end check of the agent and kitchen should verify.

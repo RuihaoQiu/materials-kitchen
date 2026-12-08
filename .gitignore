@@ -3,6 +3,7 @@
 .kitchen/
 __pycache__/
 *.pyc
+.DS_Store
 
 # Local credentials
 .env

@@ -17,8 +17,6 @@ The `full` extra (ASE, pymatgen, spglib, pandas, PyArrow, h5py, Matplotlib, scik
 uv sync --locked --no-dev       # requests only; catalog, sources, model browsing
 ```
 
-`python kitchen.py ...` remains as a deprecated alias for `mk ...`.
-
 ## Settings
 
 Every setting is read from the process environment first, then from `.env` in the repository root. `.env` is ignored by Git and is never exported to child processes. Values may be quoted and may carry a trailing `# comment`; there is no variable interpolation. Start from the template:

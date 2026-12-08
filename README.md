@@ -75,15 +75,15 @@ The rules every chef follows are in [AGENTS.md](AGENTS.md). Claude Code reads th
 
 ## Improving the kitchen
 
-Chefs end each report with **Kitchen feedback**, and each item goes into [IMPROVEMENTS.md](IMPROVEMENTS.md). Fixes land on a branch with a failing test first.
+Chefs end each report with **Kitchen feedback**, and each item goes into [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md). Fixes land on a branch with a failing test first.
 
 ```sh
 uv run pytest            # offline: network access is blocked in tests
 uv run ruff check .
 ```
 
-See [testing](TESTING.md) for coverage and limits.
+See [testing](docs/TESTING.md) for coverage and limits.
 
 ## License
 
-MIT; see [LICENSE](LICENSE). Some skills adapt material from other projects; see [third-party notices](THIRD_PARTY_NOTICES.md).
+MIT; see [LICENSE](LICENSE). Some skills adapt material from other projects; see [third-party notices](docs/THIRD_PARTY_NOTICES.md).
