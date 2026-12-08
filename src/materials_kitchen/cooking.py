@@ -1,10 +1,11 @@
-"""Cooking on the cluster: submit an attempt, watch it, collect its outputs, or cancel it.
+"""Cooking on the cluster: submit an attempt, watch it, read or collect its outputs, or cancel it.
 
 The chef writes the job script and chooses every setting in it; the owner decides, job by job,
 which queue and how much time to spend, after seeing what is free (`queues`, `preview`). The
 kitchen reads the request from the script, moves files, and records each step in the ledger.
 """
 
+import hashlib
 import re
 import shlex
 import shutil
@@ -17,6 +18,10 @@ JOB_SUBMITTED = re.compile(r"Job <([0-9]+)> is submitted")
 RELATIVE_PATH = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*")
 WALL_TIME = re.compile(r"(?:([0-9]+):)?([0-9]+)")
 REQUIRED_OPTIONS = ("-q", "-n", "-W")
+# Programs that only read; a read runs one of them, unpiped, inside the attempt's run folder.
+READ_PROGRAMS = ("grep", "tail", "head", "wc", "ls")
+# An absolute or home path, also after an option (-f/etc/x, --file=/etc/x), or a .. segment.
+OUTSIDE_RUN = re.compile(r"^(?:-[A-Za-z]*)?[/~]|=[/~]|(?:^|/)\.\.(?:/|$)")
 POTCAR_SPEC = "POTCAR.spec"
 # Left by a compile check or Finder; never inputs, so submit removes them before copying.
 CACHE_FOLDERS = ("__pycache__",)
@@ -110,6 +115,36 @@ def collect(root: Path, task_id: str, attempt: int, names: list[str]) -> dict[st
         if used := _record_usage(root, task_id, attempt, path):
             result["usage"] = used
     return result
+
+
+def read_run_folder(root: Path, task_id: str, attempt: int, command: list[str]) -> dict[str, Any]:
+    """Run one read-only command in the attempt's run folder; record it with its output checksum."""
+    _check_read(command)
+    _job_id(root, task_id, attempt)
+    line = f"cd {run_folder(task_id, attempt)} && {shlex.join(command)}"
+    done = compute.remote_result(_host(), line)
+    result = {
+        "exit": done.returncode,
+        "lines": len(done.stdout.splitlines()),
+        "sha256": hashlib.sha256(done.stdout.encode()).hexdigest(),
+    }
+    if done.stderr:
+        result["error"] = done.stderr[: compute.REASON_LIMIT].strip()
+    arguments = {"command": command}
+    tasks.record(root, task_id, attempt, "remote-read", arguments=arguments, result=result)
+    return (
+        {"task": task_id, "attempt": attempt, "command": command} | result | {"output": done.stdout}
+    )
+
+
+def _check_read(command: list[str]) -> None:
+    if not command or command[0] not in READ_PROGRAMS:
+        raise ValueError(f"a remote read runs one of {', '.join(READ_PROGRAMS)}")
+    for argument in command[1:]:
+        if OUTSIDE_RUN.search(argument):
+            raise ValueError(f"{argument!r} leaves the run folder; use a path inside it")
+        if argument.rsplit("/", 1)[-1] == "POTCAR":
+            raise ValueError("POTCARs are licensed; their TITEL lines are in the submit entry")
 
 
 def _record_usage(root: Path, task_id: str, attempt: int, path: Path) -> dict[str, Any] | None:

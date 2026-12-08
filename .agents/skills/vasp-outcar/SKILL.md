@@ -5,9 +5,9 @@ description: Search a VASP OUTCAR with grep, tail and awk to find whether the ru
 
 # Reading a VASP OUTCAR
 
-An OUTCAR can be hundreds of MB. Search it where it lives, normally on the compute server over SSH, and bring back only the lines you need. Never `cat` the whole file or copy it back just to read it. Start with `tail -n 40 OUTCAR` to see where the run stopped.
+An OUTCAR can be hundreds of MB. Search it where it lives, normally in the attempt's run folder on the cluster, and bring back only the lines you need. Never `cat` the whole file or copy it back just to read it. Start with `tail -n 40 OUTCAR` to see where the run stopped.
 
-These commands are for a Linux shell, as on the cluster. For a compressed file use `zgrep`. Each one reads the file once, line by line, so file size is not a problem.
+These commands are for a Linux shell, as on the cluster. Run the `grep`, `tail`, `head` and `wc` ones through `mk remote-read TASK -- grep -c "General timing" vasp/OUTCAR` (paths from the run folder), which records each read in the ledger. It runs one command with no pipes, so the `awk` ones need a collected copy or a shell on the cluster; say which in `decisions.md`. For a compressed file use `zgrep`. Each one reads the file once, line by line, so file size is not a problem.
 
 ## What to search for
 
@@ -95,11 +95,11 @@ grep -E "Elapsed time|Total CPU time" OUTCAR
 These lines are evidence. Whether the run is converged, and what to change next, is your decision as the chef. For each conclusion, write in the task's `decisions.md`:
 
 - the host and path of the OUTCAR
-- the exact command you ran
+- the exact command you ran (with `mk remote-read`, the ledger holds it and a checksum of its output)
 - the lines you relied on
 
 For example: "Ionic step 12 used all 60 electronic steps and VASP printed `EDIFF was not reached`, so attempt 3 raises NELM and changes ALGO." Then recook with `mk attempt new --change ... --reason ...`.
 
-MK does not yet record searches run on the remote server. Until it does, `decisions.md` is the only record of what you saw.
+A read outside `mk remote-read` (an `awk` over SSH) leaves no record but `decisions.md`.
 
 [VASP wiki: OUTCAR](https://www.vasp.at/wiki/index.php/OUTCAR) · [EDIFF](https://www.vasp.at/wiki/index.php/EDIFF) · [EDIFFG](https://www.vasp.at/wiki/index.php/EDIFFG)

@@ -7,7 +7,7 @@ description: Read the logs of ASE relaxations and molecular dynamics driven by a
 
 An MLIP run in MK is a Python script you write, using ASE with the model as its calculator. ASE writes two kinds of log: the optimizer's (`BFGS(..., logfile=...)`) and the MD logger's (`MDLogger`). They show progress but not the verdict, so your script must print the rest (see the last section).
 
-These commands are for a Linux shell, as on the cluster. Replace `relax.log` and `md.log` with the names your script used.
+These commands are for a Linux shell, as on the cluster. Run the `grep`, `tail`, `head` and `wc` ones through `mk remote-read TASK -- ...` (paths from the run folder), which records each read in the ledger; the `awk` ones need a collected copy or a shell on the cluster. Replace `relax.log` and `md.log` with the names your script used.
 
 ## Optimizer log
 
