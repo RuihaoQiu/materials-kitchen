@@ -32,7 +32,7 @@ The briefs live in `.agents/agents/`; Claude Code finds them through the `.claud
 | --- | --- | --- |
 | Take an order | Task (the recipe) | `mk task new ID --goal "…"` |
 | Fetch from sources | Sources | `mk source ID … --save --task ID` |
-| Prepare | Prep station | `mk prepare ENGINE FILE --derived-from BUNDLE --task ID`, then `mk attempt record ID PATH...` for the files the chef writes |
+| Prepare | Prep station | `mk prepare ENGINE BUNDLE --task ID` (or a file with `--derived-from BUNDLE`), `mk attempt add` for other saved files, then `mk attempt record ID PATH...` for the files the chef writes |
 | Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
 | Cook | Remote engines | `mk queues`, `mk preview TASK SCRIPT`, then `mk submit TASK SCRIPT` (LSF; the owner chooses queue and time, and approves every job) |
 | Watch the pot | Scheduler | `mk status TASK`, `mk cancel TASK` |

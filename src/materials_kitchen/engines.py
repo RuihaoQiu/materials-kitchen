@@ -39,13 +39,23 @@ INPUTS = {
 }
 
 
+# The structure alone, with no template: for a Python or ASE script (an ML potential run).
+PLAIN_STRUCTURE = "structure"
+PLAIN_STRUCTURE_FILE = ("structure.extxyz", "extxyz")
+PREPARE_TARGETS = (*INPUTS, PLAIN_STRUCTURE)
+
+
 def prepare(engine, atoms, output, *, source=None):
     from ase.io import write
 
-    filename, format_name, template, content = INPUTS[engine]
+    if engine == PLAIN_STRUCTURE:
+        (filename, format_name), template = PLAIN_STRUCTURE_FILE, None
+    else:
+        filename, format_name, template, content = INPUTS[engine]
     output.mkdir(parents=True, exist_ok=False)
     write(output / filename, atoms, format=format_name)
-    (output / template).write_text(content, encoding="utf-8")
+    if template:
+        (output / template).write_text(content, encoding="utf-8")
     record = {
         "engine": engine,
         "format": format_name,
@@ -57,6 +67,7 @@ def prepare(engine, atoms, output, *, source=None):
         "files": {
             name: hashlib.sha256((output / name).read_bytes()).hexdigest()
             for name in (filename, template)
+            if name
         },
     }
     (output / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")

@@ -49,6 +49,10 @@ class Source:
     def check_access(self) -> dict[str, Any]:
         raise NotImplementedError
 
+    def provenance_details(self, payload: bytes, params: dict[str, str]) -> dict[str, Any]:
+        """Facts about a saved response worth keeping next to it; most sources have none."""
+        return {}
+
 
 class HttpSource(Source):
     extra_hosts: frozenset[str] = frozenset()

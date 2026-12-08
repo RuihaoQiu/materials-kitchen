@@ -7,6 +7,7 @@ reasoning belongs in the task's notes and in each attempt's change and reason.
 import hashlib
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -134,6 +135,29 @@ def task_files(root: Path, task_id: str, paths: list[Path]) -> list[Path]:
                 f"{path} is outside task {task_id}; only its own files can be recorded"
             )
     return paths
+
+
+def add_input(root: Path, task_id: str, attempt: int, bundle: Path, name: str) -> Path:
+    """Copy a saved bundle's file into the attempt's inputs, logging the link to the bundle."""
+    provenance = storage.verified_bundle(bundle)
+    inputs = attempt_folder(root, task_id, attempt) / "inputs"
+    target = inputs / name
+    if Path(name).is_absolute() or not target.resolve().is_relative_to(inputs.resolve()):
+        raise ValueError("the name must be a path inside the attempt's inputs")
+    if target.exists():
+        raise ValueError(f"{target} already exists; MK never overwrites an input")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(bundle / "artifact", target)
+    record(
+        root,
+        task_id,
+        attempt,
+        "add",
+        inputs=file_records(root, [bundle / "artifact"]),
+        outputs=file_records(root, [target]),
+        arguments={key: provenance[key] for key in ("source", "identifier")} | {"name": name},
+    )
+    return target
 
 
 def record(
