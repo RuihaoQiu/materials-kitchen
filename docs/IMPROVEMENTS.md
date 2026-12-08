@@ -39,7 +39,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 ### Agent
 
 - [ ] Lessons don't carry across tasks. Something learned in one task (for example, which functional suits a material) is lost unless it is written into a skill or doc. Design a reviewed way to keep lessons, each citing the task it came from.
-- [ ] `docs/clusters/qiming.md` doesn't say which CPU each queue has, and LSF's host-model label can't tell (it reports `Intel_E5` for the EPYC 9654 node). Needed to match builds to queues. (cu-eam-md)
+- [ ] The cluster's local note (`docs/clusters/qiming.local.md`) doesn't say which CPU each queue has, and LSF's host-model label can't tell (it reports `Intel_E5` for the EPYC 9654 node). Needed to match builds to queues. (cu-eam-md)
 
 ## Done
 
@@ -68,6 +68,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Agent
 
+- [x] 2026-12-08 A new owner is guided through setup. The README lists what they need and three levels (look around, fetch data, run jobs); they say "set up the kitchen" and the head chef follows the new `kitchen-setup` skill: install and `mk check`, the owner's keys typed into `.env` by the owner, an SSH alias with a shared connection, read-only discovery of queues, engines and POTCARs, and the cluster's `docs/clusters/NAME.local.md`. `.env.example` lists every engine's remote settings (PR #NN)
+  - Eval: in a fresh clone with no `.env`, "set up the kitchen" leads the head chef to run `uv sync` and `mk check`, ask how far to go, give `MP_API_KEY` as a line for the owner to add without asking for the key in chat, check it with `mk source mp`, and, for a cluster, give an SSH block with ControlMaster, wait for the owner to open the connection, run only read-only commands, write `NAME.local.md`, and say up front that Slurm can't submit yet.
 - [x] 2026-12-06 A head chef runs the brigade. Any session opened in this project (desktop app or plain `claude`) is the head chef: it splits orders into tasks, hands them to the DFT, MD and ML chefs as subagents, brings each job's preview to the owner and passes on the owner's quoted approval, and reviews every result before calling it done. It never cooks, so its review is independent; the taster stays as a fresh reviewer it can start. This replaces one CLI session per chef, which the owner could not use because the terminal login fails (PR #31)
   - Eval: in a desktop-app session, given "check the Si lattice constant with MACE against PBE", the head chef opens a DFT task and an ML task in order, sends each to its chef, brings each job to the owner with its preview, never writes inputs or submits itself, and reports the result only after checking the numbers in the outputs and writing `review.md`.
 - [x] 2026-12-06 `general-peer-review` is replaced by `taster-review`, written for MK. It walks a review in order: the record (a command that flags files changed after recording or never recorded), the plan (numeric acceptance criteria recorded before the first submit, the owner's budget), the decisions (each with evidence, matching the inputs), the procedure and output skills, and the science (comparable energies, precision without convergence evidence). It fixes the shape of `review.md` (verdict, findings that each name who acts, what was and was not checked, kitchen feedback), taken from the taster's review of `si-lattice-pbe`. The taster also preloads `lammps-log` and `ase-log` (PR #30)
