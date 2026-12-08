@@ -9,7 +9,17 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from materials_kitchen import checks, compute, cooking, engines, pinned, sources, storage, tasks
+from materials_kitchen import (
+    checks,
+    compute,
+    cooking,
+    engines,
+    pinned,
+    sources,
+    storage,
+    structures,
+    tasks,
+)
 
 PACKAGE_NAME = "materials_kitchen"
 FULL_EXTRA_HINT = "install the full extra with `uv sync --all-extras`"
@@ -94,6 +104,13 @@ def handle_attempt_new(args: argparse.Namespace) -> dict[str, Any]:
     return {"task": args.task, "attempt": number, "inputs": str(inputs)}
 
 
+def handle_attempt_add(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+    added = tasks.add_input(root, args.task, attempt, args.bundle, args.name)
+    return {"task": args.task, "attempt": attempt, "added": str(added)}
+
+
 def handle_attempt_record(args: argparse.Namespace) -> dict[str, Any]:
     root = storage.ensure_layout()
     attempt = tasks.resolve_attempt(root, args.task, args.attempt)
@@ -126,31 +143,25 @@ def handle_models(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
-    from ase.io import read
-
     context = _task_context(args)
     output = _prepare_destination(args, context)
-    inputs = [args.file]
-    with args.file.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    origin = {"filename": args.file.name, "sha256": digest}
-    if args.derived_from:
-        bundle = storage.verified_bundle(args.derived_from)
-        origin["derived_from"] = {key: bundle[key] for key in ("source", "identifier", "sha256")}
-        artifact = args.derived_from / "artifact"
-        if artifact.resolve() != args.file.resolve():
-            inputs.append(artifact)
-    engines.prepare(args.engine, read(args.file), output, source=origin)
+    loaded = structures.load(
+        args.file, record=args.record, format_name=args.format, derived_from=args.derived_from
+    )
+    engines.prepare(args.engine, loaded.atoms, output, source=loaded.origin)
     if context:
         root, task_id, attempt = context
+        arguments = {"engine": args.engine} | (
+            {"record": loaded.origin["record"]} if "record" in loaded.origin else {}
+        )
         tasks.record(
             root,
             task_id,
             attempt,
             "prepare",
-            inputs=tasks.file_records(root, inputs),
+            inputs=tasks.file_records(root, loaded.files),
             outputs=tasks.file_records(root, [output]),
-            arguments={"engine": args.engine},
+            arguments=arguments,
         )
     return {"template_directory": str(output)}
 
@@ -257,10 +268,12 @@ def _retrieved(
         "sha256": hashlib.sha256(payload).hexdigest(),
         "origin": origin,
     }
+    details = source.provenance_details(payload, _parse_params(args.param))
+    result |= details
     if args.save:
         root = storage.ensure_layout()
         identifier = _identifier(args, source)
-        bundle = storage.save_sample(root, args.id, identifier, payload, origin)
+        bundle = storage.save_sample(root, args.id, identifier, payload, origin, details)
         result["bundle"] = str(bundle)
         if context:
             _, task_id, attempt = context
@@ -284,7 +297,10 @@ def _identifier(args: argparse.Namespace, source: sources.Source) -> str:
     # Query strings may carry signed keys, so a URL is recorded by its path alone.
     if args.url:
         return urlsplit(args.url).path
-    return args.file or ("custom API query" if args.param else source.entry["example"])
+    if args.param:
+        query = _redacted(_parse_params(args.param))
+        return "&".join(f"{name}={value}" for name, value in sorted(query.items()))
+    return args.file or source.entry["example"]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -397,6 +413,14 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     record.add_argument("paths", nargs="+", type=Path, help="files or folders inside the task")
     record.add_argument("--attempt", type=int, help="attempt to record against (default: latest)")
     record.set_defaults(handler=handle_attempt_record)
+    add = attempt_commands.add_parser(
+        "add", help="copy a saved source file (a potential, a model file) into the inputs"
+    )
+    add.add_argument("task")
+    add.add_argument("bundle", type=Path, help="saved source bundle (its folder)")
+    add.add_argument("name", help="path inside the attempt's inputs, e.g. lammps/Cu.eam.alloy")
+    add.add_argument("--attempt", type=int, help="attempt to add to (default: latest)")
+    add.set_defaults(handler=handle_attempt_add)
 
 
 def _add_task_options(parser: argparse.ArgumentParser) -> None:
@@ -417,9 +441,11 @@ def _add_source_parser(commands: argparse._SubParsersAction) -> None:
 
 def _add_engine_parsers(commands: argparse._SubParsersAction) -> None:
     prepare = commands.add_parser("prepare")
-    prepare.add_argument("engine", choices=engines.INPUTS)
-    prepare.add_argument("file", type=Path)
+    prepare.add_argument("engine", choices=engines.PREPARE_TARGETS)
+    prepare.add_argument("file", type=Path, help="a structure file, or a saved bundle's folder")
     prepare.add_argument("output", type=Path, nargs="?", help="omit when using --task")
+    prepare.add_argument("--record", help="which record of a Materials Project bundle, e.g. mp-149")
+    prepare.add_argument("--format", help="ASE format name, when it can't be told from the file")
     prepare.add_argument(
         "--derived-from",
         type=Path,

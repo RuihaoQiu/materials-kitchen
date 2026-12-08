@@ -9,13 +9,15 @@ A task is the recipe: its goal, the chef's notes, numbered attempts and an appen
 ```sh
 uv run mk task new sio2-polymorphs --goal "Compare SiO2 polymorph energies"
 uv run mk source mp --param formula=SiO2 --param _limit=5 --save --task sio2-polymorphs
-uv run mk prepare vasp structure.cif --derived-from BUNDLE --task sio2-polymorphs  # into attempts/1/inputs/vasp
+uv run mk prepare vasp BUNDLE --record mp-7000 --task sio2-polymorphs  # into attempts/1/inputs/vasp
+uv run mk prepare vasp my-cell.cif --derived-from BUNDLE --task sio2-polymorphs  # a cell you changed
+uv run mk attempt add sio2-polymorphs BUNDLE lammps/SiO2.tersoff  # a saved file, such as a potential
 uv run mk attempt record sio2-polymorphs .kitchen/tasks/sio2-polymorphs/attempts/1/inputs  # files you wrote
 uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
 uv run mk task show sio2-polymorphs
 ```
 
-Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. `--derived-from` names the saved source bundle a structure file was extracted from, so the ledger links the prepared input back to its source record; MK refuses a bundle whose artifact no longer matches its provenance. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
+Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Give `prepare` a saved bundle's folder and it reads the structure from it exactly as the source returned it: `--record` picks one material from a Materials Project response, and `--format` names the ASE format of a saved structure file (`cif`, for example). When you changed the structure yourself first (a supercell, a conventional cell), give your file and name the bundle with `--derived-from`. `mk attempt add` copies any other saved file into the inputs. Each way, the ledger links the input back to its source record, and MK refuses a bundle whose artifact no longer matches its provenance. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
 
 ## Retrieve data
 
@@ -84,6 +86,7 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk init` | Create the storage layout |
 | `mk task new ID [--goal TEXT]` / `task show ID` | Create a task with attempt 1 / summarize its attempts |
 | `mk attempt new TASK --change TEXT --reason TEXT [--from N]` | Recook: a new attempt derived from an earlier one |
+| `mk attempt add TASK BUNDLE NAME [--attempt N]` | Copy a saved bundle's file into the attempt's inputs as NAME (never over an existing file), linked to the bundle in the ledger |
 | `mk attempt record TASK PATH... [--attempt N]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums |
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
@@ -94,7 +97,7 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. LSF only; needs the owner's approval |
 | `mk status TASK` / `mk cancel TASK` | Scheduler state of the attempt's job / kill it (cancel needs the owner's approval) |
 | `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums |
-| `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--derived-from BUNDLE]` | Write a structure and draft input scaffold |
+| `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--record ID] [--format FMT] [--derived-from BUNDLE]` | Write a structure and draft input scaffold from a structure file or a saved bundle; `structure` as ENGINE writes only `structure.extxyz`, for a Python or ASE script |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
 
 `source --save`, `prepare` and `inspect-*` accept `--task ID [--attempt N]` to record the action in that task's ledger.

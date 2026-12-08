@@ -1,11 +1,13 @@
 """Materials Project: authenticated summary API."""
 
+import json
 from typing import Any
 
 from materials_kitchen import config
 from materials_kitchen.sources.base import JsonSource, Pending
 
 SEARCH_FILTERS = {"formula", "chemsys", "elements"}
+ID_PARAMETER = "material_ids"
 
 
 def api_key() -> str | None:
@@ -32,6 +34,19 @@ class MaterialsProject(JsonSource):
         if "material_ids" not in params and SEARCH_FILTERS & params.keys():
             defaults.pop("material_ids", None)
         return defaults
+
+    def provenance_details(self, payload: bytes, params: dict[str, str]) -> dict[str, Any]:
+        """Record which materials came back; MP may answer a requested ID under another one."""
+        try:
+            records = json.loads(payload).get("data") or []
+        except (ValueError, AttributeError):
+            return {}
+        returned = [record.get("material_id") for record in records if isinstance(record, dict)]
+        requested = [value for value in params.get(ID_PARAMETER, "").split(",") if value]
+        missing = [value for value in requested if value not in returned]
+        return {"returned_ids": returned} | (
+            {"requested_ids_not_returned": missing} if missing else {}
+        )
 
     def check_records(self, data: Any) -> None:
         # Check the response schema only; preserve returned IDs rather than asserting a mapping.

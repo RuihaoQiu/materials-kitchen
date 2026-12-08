@@ -27,8 +27,15 @@ def ensure_layout(root: Path | None = None) -> Path:
     return root
 
 
-def save_sample(root: Path, source: str, identifier: str, payload: bytes, origin: str) -> Path:
-    """Store retrieved bytes with their provenance in a new bundle under raw/."""
+def save_sample(
+    root: Path,
+    source: str,
+    identifier: str,
+    payload: bytes,
+    origin: str,
+    details: dict[str, Any] | None = None,
+) -> Path:
+    """Store retrieved bytes with their provenance (plus source-specific details) under raw/."""
     # Unique directories keep retrieval provenance separate even for identical bytes.
     bundle = Path(tempfile.mkdtemp(prefix=f"{source}-", dir=root / "raw"))
     (bundle / "artifact").write_bytes(payload)
@@ -39,7 +46,7 @@ def save_sample(root: Path, source: str, identifier: str, payload: bytes, origin
         "sha256": hashlib.sha256(payload).hexdigest(),
         "bytes": len(payload),
         "retrieved_at": utc_now(),
-    }
+    } | (details or {})
     write_json(bundle / "provenance.json", record)
     return bundle
 
