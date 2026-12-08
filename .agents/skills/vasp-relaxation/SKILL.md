@@ -36,7 +36,7 @@ For ISIF 3, 4 or 7 the cell changes, so read section 4 on Pulay stress.
 
 - At fixed ENCUT, the number of plane waves is set for the starting cell. As the volume changes, this causes an artificial stress (Pulay stress), usually making the cell too small.
 - For volume changes, the ISIF documentation recommends `ENCUT = 1.3 × max(ENMAX)` over the POTCARs, with `PREC = High`. A higher ENCUT reduces the Pulay stress further.
-- A restart resets the basis to the current cell. Restarting from CONTCAR with the same settings (a new attempt) therefore shows whether the volume still moves. Plan one restart, and compare the volumes.
+- A restart resets the basis to the current cell. Restarting from CONTCAR with the same settings (a new attempt) therefore shows whether the volume still moves. Plan one restart, and compare the volumes. In MK the restart is `mk attempt new TASK --change ... --reason ... --use vasp/POSCAR=vasp/CONTCAR` after collecting the CONTCAR.
 
 ## 5. Electronic occupation: ISMEAR and SIGMA
 
