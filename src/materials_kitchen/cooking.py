@@ -62,7 +62,7 @@ def submit(
     specs = sorted(inputs.rglob(POTCAR_SPEC))
     if specs and not potcar_set:
         raise ValueError("the inputs have a POTCAR.spec; choose the library set with --potcar-set")
-    host, run_dir = _host(), run_folder(task_id, attempt)
+    host, run_dir = cluster_host(), run_folder(task_id, attempt)
     removed = _remove_caches(inputs)
     compute.remote_run(host, f"mkdir -p {run_dir.rsplit('/', 1)[0]} && mkdir {run_dir}")
     potcars = _stock_run_folder(host, run_dir, inputs, specs, potcar_set)
@@ -88,7 +88,7 @@ def status(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
 def cancel(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
     _require_lsf()
     job_id = _job_id(root, task_id, attempt)
-    message = compute.remote_run(_host(), f"bkill {job_id}").strip()
+    message = compute.remote_run(cluster_host(), f"bkill {job_id}").strip()
     result = {"job_id": job_id, "message": message}
     tasks.record(root, task_id, attempt, "cancel", result=result)
     return {"task": task_id, "attempt": attempt} | result
@@ -100,7 +100,7 @@ def collect(root: Path, task_id: str, attempt: int, names: list[str]) -> dict[st
     for name in names:
         if not RELATIVE_PATH.fullmatch(name):
             raise ValueError(f"{name!r} must be a plain path inside the run folder")
-    host, run_dir = _host(), run_folder(task_id, attempt)
+    host, run_dir = cluster_host(), run_folder(task_id, attempt)
     outputs = tasks.attempt_folder(root, task_id, attempt) / "outputs"
     collected = []
     for name in names:
@@ -122,7 +122,7 @@ def read_run_folder(root: Path, task_id: str, attempt: int, command: list[str]) 
     _check_read(command)
     _job_id(root, task_id, attempt)
     line = f"cd {run_folder(task_id, attempt)} && {shlex.join(command)}"
-    done = compute.remote_result(_host(), line)
+    done = compute.remote_result(cluster_host(), line)
     result = {
         "exit": done.returncode,
         "lines": len(done.stdout.splitlines()),
@@ -213,7 +213,7 @@ def queues() -> list[dict[str, Any]]:
     """Free capacity right now in every LSF queue open to this account."""
     _require_lsf()
     rows = []
-    for line in compute.remote_run(_host(), QUEUE_CAPACITY).splitlines():
+    for line in compute.remote_run(cluster_host(), QUEUE_CAPACITY).splitlines():
         name, *numbers, limit = line.split("|")
         nodes, per_node, idle, free, pending = map(int, numbers)
         rows.append(
@@ -326,7 +326,7 @@ def _job_id(root: Path, task_id: str, attempt: int) -> str:
     return submission["result"]["job_id"]
 
 
-def _host() -> str:
+def cluster_host() -> str:
     host = config.setting("MATERIALS_COMPUTE_SSH")
     if not host:
         raise ValueError("set MATERIALS_COMPUTE_SSH to the cluster's SSH alias")

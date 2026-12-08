@@ -55,7 +55,7 @@ Ask first: a short name for the cluster (it becomes the SSH alias and the note's
    uv run mk remote-inventory       # engines MK can find
    ssh NAME 'module avail 2>&1 | head -150'
    ```
-   For each engine, find the module (or the full path of builds without one) and which queues each build suits; the cluster's own example job scripts are the best evidence. Give the owner the `REMOTE_<ENGINE>_MODULE` and `REMOTE_<ENGINE>_EXECUTABLE` lines, then run `mk remote-inventory` again.
+   For each engine, find the module (or the full path of builds without one) and which queues each build suits; the cluster's own example job scripts are the best evidence. Give the owner the `REMOTE_<ENGINE>_MODULE` and `REMOTE_<ENGINE>_EXECUTABLE` lines, then run `mk remote-inventory` again. For a helper tool the owner wants chefs to use (vaspkit, for example), give a `REMOTE_TOOL_<NAME>=/full/path` line.
 5. **POTCARs**, if the owner holds a VASP licence. The library belongs in `$MATERIALS_REMOTE_ROOT/library/potcars/<set>/<element>/POTCAR`; the owner decides where it comes from. Check it with `uv run mk source vasp-potcar`. Read nothing in a POTCAR but its `TITEL` and `ENMAX` lines, and never copy one off the cluster.
 6. **The cluster note.** Write `docs/clusters/NAME.local.md` with what you found, each fact dated:
    - how to reach the cluster: VPN, and any known conflicts
