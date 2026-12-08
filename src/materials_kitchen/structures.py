@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from materials_kitchen import storage
+from materials_kitchen.sources.mp import material_key
 
 ARTIFACT = "artifact"
 # Saved Materials Project responses hold records under "data", each with a pymatgen structure.
@@ -89,7 +90,7 @@ def _choose_record(records: list[dict[str, Any]], wanted: str | None) -> dict[st
     if wanted is None:
         raise ValueError(f"the bundle holds {', '.join(map(str, held))}; pick one with --record")
     for record in records:
-        if record.get(MP_ID) == wanted:
+        if material_key(str(record.get(MP_ID))) == material_key(wanted):
             return record
     raise ValueError(f"the bundle has no record {wanted}; it holds {', '.join(map(str, held))}")
 

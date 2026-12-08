@@ -109,6 +109,24 @@ def test_prepare_refuses_a_record_the_bundle_does_not_hold(root: Path, capsys) -
     assert "mp-1" in error and "mp-22862" in error
 
 
+# MP now answers with AlphaID material IDs: mp-149 comes back as mp-aaaaaaft (149 in base 26, a = 0).
+@pytest.mark.parametrize(("held", "asked"), [("mp-aaaaaaft", "mp-149"), ("mp-149", "mp-aaaaaaft")])
+def test_prepare_finds_a_record_under_either_form_of_its_mp_id(
+    root: Path, capsys, held: str, asked: str
+) -> None:
+    payload = mp_response((held, SILICON), ("mp-22862", ROCK_SALT))
+    bundle = save_mp(capsys, payload, f"material_ids={asked},mp-22862")["bundle"]
+    run(capsys, "prepare", "vasp", bundle, "--record", asked, "--task", TASK)
+    poscar = read(inputs(root) / "vasp" / "POSCAR", format="vasp")
+    assert poscar.get_chemical_symbols() == ["Si", "Si"]
+
+
+def test_prepare_refuses_the_legacy_id_of_another_material(root: Path, capsys) -> None:
+    bundle = save_mp(capsys, mp_response(("mp-aaaaaaft", SILICON)), "material_ids=mp-149")["bundle"]
+    error = usage_error(capsys, "prepare", "vasp", bundle, "--record", "mp-148", "--task", TASK)
+    assert "mp-148" in error and "mp-aaaaaaft" in error
+
+
 def test_prepare_reads_a_saved_structure_file_in_the_format_given(root: Path, capsys) -> None:
     bundle = save_uploaded_cif(root, capsys)
     run(capsys, "prepare", "lammps", bundle, "--format", "cif", "--task", TASK)
@@ -177,10 +195,16 @@ def test_mp_bundle_names_its_query_without_secrets(root: Path, capsys) -> None:
     assert "material_ids=mp-149" in identifier and "x1" not in identifier
 
 
-def test_mp_bundle_notes_a_requested_id_that_came_back_different(root: Path, capsys) -> None:
-    bundle = save_mp(capsys, mp_response(("mp-aaaaaaft", SILICON)), "material_ids=mp-149")
+def test_mp_bundle_notes_a_requested_id_that_did_not_come_back(root: Path, capsys) -> None:
+    bundle = save_mp(capsys, mp_response(("mp-22862", ROCK_SALT)), "material_ids=mp-149")
     record = storage.verified_bundle(Path(bundle["bundle"]))
     assert (record["returned_ids"], record["requested_ids_not_returned"]) == (
-        ["mp-aaaaaaft"],
+        ["mp-22862"],
         ["mp-149"],
     )
+
+
+def test_mp_bundle_counts_an_alpha_id_as_the_legacy_id_requested(root: Path, capsys) -> None:
+    bundle = save_mp(capsys, mp_response(("mp-aaaaaaft", SILICON)), "material_ids=mp-149")
+    record = storage.verified_bundle(Path(bundle["bundle"]))
+    assert "requested_ids_not_returned" not in record
