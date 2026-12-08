@@ -18,6 +18,15 @@ WALL_TIME = re.compile(r"(?:([0-9]+):)?([0-9]+)")
 REQUIRED_OPTIONS = ("-q", "-n", "-W")
 POTCAR_SPEC = "POTCAR.spec"
 MINUTES_PER_HOUR = 60
+SECONDS_PER_HOUR = 3600
+# LSF ends each job report (the -o file) with a resource usage summary; MK keeps these lines.
+LSF_SUMMARY = "Resource usage summary:"
+LSF_SECONDS = {
+    "run_seconds": re.compile(r"^\s*Run time\s*:\s*([0-9.]+) sec\."),
+    "cpu_seconds": re.compile(r"^\s*CPU time\s*:\s*([0-9.]+) sec\."),
+    "turnaround_seconds": re.compile(r"^\s*Turnaround time\s*:\s*([0-9.]+) sec\."),
+}
+LSF_MAX_MEMORY = re.compile(r"^\s*Max Memory\s*:\s*([0-9.]+ \w+)")
 # One line per open queue: name|nodes|cores per node|idle nodes|free cores|pending jobs|run limit
 QUEUE_CAPACITY = r"""
 for q in $(bqueues -u $USER -o 'queue_name status' -noheader | awk '$2 ~ /^Open/ {print $1}'); do
@@ -89,7 +98,46 @@ def collect(root: Path, task_id: str, attempt: int, names: list[str]) -> dict[st
         collected.append(local)
     files = tasks.file_records(root, collected)
     tasks.record(root, task_id, attempt, "collect", outputs=files, arguments={"files": names})
-    return {"task": task_id, "attempt": attempt, "collected": files}
+    result = {"task": task_id, "attempt": attempt, "collected": files}
+    for path in collected:
+        if used := _record_usage(root, task_id, attempt, path):
+            result["usage"] = used
+    return result
+
+
+def _record_usage(root: Path, task_id: str, attempt: int, path: Path) -> dict[str, Any] | None:
+    """Log what the job used, next to what it asked for, if the file is LSF's job report."""
+    report = _lsf_usage(path)
+    if not report or "run_seconds" not in report:
+        return None
+    request = _submission(root, task_id, attempt)["arguments"]
+    hours = report["run_seconds"] / SECONDS_PER_HOUR
+    used = report | {
+        "cores": request["cores"],
+        "core_hours_used": round(request["cores"] * hours, 3),
+        "core_hours_requested": request["core_hours"],
+        "wall_minutes_requested": request["wall_minutes"],
+    }
+    inputs = tasks.file_records(root, [path])
+    tasks.record(root, task_id, attempt, "usage", inputs=inputs, result=used)
+    return used
+
+
+def _lsf_usage(path: Path) -> dict[str, Any]:
+    """Read the usage lines after LSF's summary header, line by line, however long the file."""
+    found: dict[str, Any] = {}
+    in_summary = False
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            in_summary = in_summary or line.strip() == LSF_SUMMARY
+            if not in_summary:
+                continue
+            for key, pattern in LSF_SECONDS.items():
+                if match := pattern.match(line):
+                    found[key] = float(match[1])
+            if match := LSF_MAX_MEMORY.match(line):
+                found["max_memory"] = match[1]
+    return found
 
 
 def job_request(script: Path) -> dict[str, Any]:

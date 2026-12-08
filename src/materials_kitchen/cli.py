@@ -118,6 +118,13 @@ def handle_attempt_correct(args: argparse.Namespace) -> dict[str, Any]:
     return {"task": args.task, "attempt": attempt, "record": details}
 
 
+def handle_attempt_outcome(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+    outcome = attempts.record_outcome(root, args.task, attempt, args.verdict, args.note)
+    return {"task": args.task, "attempt": attempt, "outcome": outcome}
+
+
 def handle_attempt_compare(args: argparse.Namespace) -> dict[str, Any]:
     return attempts.compare(storage.ensure_layout(), args.task, args.first, args.second)
 
@@ -442,6 +449,14 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     correct.add_argument("--change")
     correct.add_argument("--reason")
     correct.set_defaults(handler=handle_attempt_correct)
+    outcome = attempt_commands.add_parser(
+        "outcome", help="record your verdict on an attempt against the plan's criteria"
+    )
+    outcome.add_argument("task")
+    outcome.add_argument("verdict", choices=attempts.VERDICTS)
+    outcome.add_argument("--note", required=True, help="which criteria passed or failed, briefly")
+    outcome.add_argument("--attempt", type=int, help="attempt to judge (default: latest)")
+    outcome.set_defaults(handler=handle_attempt_outcome)
     compare = attempt_commands.add_parser(
         "compare", help="what differs between two attempts' inputs and outputs"
     )

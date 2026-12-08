@@ -200,6 +200,10 @@ def summary(root: Path, task_id: str) -> dict[str, Any]:
         actions = [entry["action"] for entry in entries if entry["attempt"] == number]
         record_path = attempt_folder(root, task_id, number) / ATTEMPT_RECORD
         details = json.loads(record_path.read_text(encoding="utf-8"))
+        outcomes = details.pop("outcomes", [])
+        usage = [e["result"] for e in entries if e["attempt"] == number and e["action"] == "usage"]
+        details |= {"outcome": outcomes[-1] if outcomes else None}
+        details |= {"usage": usage[-1] if usage else None}
         attempts.append(details | {"actions": actions})
     task = json.loads((folder / TASK_RECORD).read_text(encoding="utf-8"))
     return {"task": task_id, "goal": task["goal"], "folder": str(folder), "attempts": attempts}

@@ -18,6 +18,7 @@ OUTPUTS = "outputs"
 USE_SEPARATOR = "="
 DIFF_LIMIT_BYTES = 64 * 1024
 CORRECTABLE = ("change", "reason")
+VERDICTS = ("passed", "failed")
 
 
 def recook(
@@ -58,6 +59,23 @@ def correct(
     arguments = {"previous": previous, "corrected": corrected}
     tasks.record(root, task_id, attempt, "correct", arguments=arguments)
     return details
+
+
+def record_outcome(
+    root: Path, task_id: str, attempt: int, verdict: str, note: str
+) -> dict[str, Any]:
+    """Keep the chef's verdict on an attempt against its acceptance criteria, with the reason."""
+    if verdict not in VERDICTS:
+        raise ValueError(f"the verdict is one of {', '.join(VERDICTS)}")
+    if not note.strip():
+        raise ValueError("give a --note saying which criteria passed or failed")
+    path = tasks.attempt_folder(root, task_id, attempt) / tasks.ATTEMPT_RECORD
+    details = json.loads(path.read_text(encoding="utf-8"))
+    outcome = {"verdict": verdict, "note": note}
+    details.setdefault("outcomes", []).append(outcome | {"recorded_at": storage.utc_now()})
+    storage.write_json(path, details)
+    tasks.record(root, task_id, attempt, "outcome", result=outcome)
+    return outcome
 
 
 def compare(root: Path, task_id: str, first: int, second: int) -> dict[str, Any]:
