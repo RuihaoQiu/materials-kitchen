@@ -43,14 +43,30 @@ Every step lands in the task's ledger, with checksums of every file. A failed ta
 
 ## Get started
 
+You need:
+- [uv](https://docs.astral.sh/uv/), which installs Python 3.12 if you don't have it
+- [Claude Code](https://claude.com/claude-code), as the desktop app or the `claude` CLI, or another agent that reads `AGENTS.md`
+- To fetch data: a free Materials Project API key
+- To run jobs: an account on a cluster, and licences for the engines you use (VASP and its POTCARs are licensed)
+
 ```sh
-uv sync --locked --all-extras   # shared environment, pinned by uv.lock
-cp .env.example .env            # API keys, cluster alias, remote folder
-uv run mk check                 # local checks, no network
-claude                          # or open the folder in the Claude desktop app
+git clone https://github.com/RuihaoQiu/materials-kitchen.git
+cd materials-kitchen
+uv sync --locked --all-extras
+claude   # or open the folder in the Claude desktop app
 ```
 
-Settings, the cluster connection and what each engine needs are in [install and configure](docs/CONFIGURATION.md). Every `mk` command is in [commands](docs/COMMANDS.md).
+Then say **"set up the kitchen"**. The head chef follows the [`kitchen-setup`](.agents/skills/kitchen-setup/SKILL.md) skill and takes you as far as you want:
+
+| Level | You add | You can |
+| --- | --- | --- |
+| 1. Look around | nothing more | browse sources and models, plan tasks, prepare inputs |
+| 2. Fetch data | your API keys in `.env` | fetch structures and reference data, saved with provenance |
+| 3. Run jobs | an SSH connection to your cluster | have chefs submit jobs you approve, and collect the results |
+
+You type every key and password yourself; the chef never asks for one in chat. Submitting jobs works on LSF clusters today. On Slurm, MK can list partitions and jobs but can't submit yet.
+
+To set things up by hand, see [install and configure](docs/CONFIGURATION.md). Every `mk` command is in [commands](docs/COMMANDS.md).
 
 ## What is connected
 
@@ -65,6 +81,7 @@ Settings, the cluster connection and what each engine needs are in [install and 
   - `structure-check` for any structure before an engine uses it
   - `general-property-units` for units
   - `taster-review` for the taster
+  - `kitchen-setup` for setting up a new machine or cluster
 
 ## House rules
 
