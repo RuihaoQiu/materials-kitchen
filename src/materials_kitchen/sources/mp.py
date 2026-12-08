@@ -8,6 +8,21 @@ from materials_kitchen.sources.base import JsonSource, Pending
 
 SEARCH_FILTERS = {"formula", "chemsys", "elements"}
 ID_PARAMETER = "material_ids"
+# MP's AlphaID writes the legacy number in base 26 with a = 0: mp-149 is also mp-aaaaaaft.
+ALPHA_ID_BASE = 26
+
+
+def material_key(material_id: str) -> tuple[str, int] | str:
+    """Return one key for both forms of an MP material ID, legacy (mp-30) and AlphaID."""
+    prefix, _, body = material_id.rpartition("-")
+    if body.isdigit():
+        return prefix, int(body)
+    if body.isascii() and body.isalpha() and body.islower():
+        value = 0
+        for letter in body:
+            value = value * ALPHA_ID_BASE + ord(letter) - ord("a")
+        return prefix, value
+    return material_id
 
 
 def api_key() -> str | None:
@@ -36,14 +51,15 @@ class MaterialsProject(JsonSource):
         return defaults
 
     def provenance_details(self, payload: bytes, params: dict[str, str]) -> dict[str, Any]:
-        """Record which materials came back; MP may answer a requested ID under another one."""
+        """Record which materials came back, and any requested one that did not."""
         try:
             records = json.loads(payload).get("data") or []
         except (ValueError, AttributeError):
             return {}
         returned = [record.get("material_id") for record in records if isinstance(record, dict)]
         requested = [value for value in params.get(ID_PARAMETER, "").split(",") if value]
-        missing = [value for value in requested if value not in returned]
+        returned_keys = {material_key(str(value)) for value in returned}
+        missing = [value for value in requested if material_key(value) not in returned_keys]
         return {"returned_ids": returned} | (
             {"requested_ids_not_returned": missing} if missing else {}
         )
