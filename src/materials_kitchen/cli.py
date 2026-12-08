@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from materials_kitchen import (
+    attempts,
     checks,
     compute,
     cooking,
@@ -97,11 +98,28 @@ def handle_task_show(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_attempt_new(args: argparse.Namespace) -> dict[str, Any]:
     root = storage.ensure_layout()
-    number = tasks.create_attempt(
-        root, args.task, change=args.change, reason=args.reason, derived_from=args.from_attempt
+    number = attempts.recook(
+        root,
+        args.task,
+        change=args.change,
+        reason=args.reason,
+        derived_from=args.from_attempt,
+        empty=args.empty,
+        uses=tuple(args.use),
     )
     inputs = tasks.attempt_folder(root, args.task, number) / "inputs"
     return {"task": args.task, "attempt": number, "inputs": str(inputs)}
+
+
+def handle_attempt_correct(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+    details = attempts.correct(root, args.task, attempt, change=args.change, reason=args.reason)
+    return {"task": args.task, "attempt": attempt, "record": details}
+
+
+def handle_attempt_compare(args: argparse.Namespace) -> dict[str, Any]:
+    return attempts.compare(storage.ensure_layout(), args.task, args.first, args.second)
 
 
 def handle_attempt_add(args: argparse.Namespace) -> dict[str, Any]:
@@ -405,7 +423,32 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     attempt.add_argument(
         "--from", dest="from_attempt", type=int, help="parent attempt (default: the latest)"
     )
+    attempt.add_argument(
+        "--empty", action="store_true", help="start with empty inputs instead of the parent's"
+    )
+    attempt.add_argument(
+        "--use",
+        action="append",
+        default=[],
+        metavar="INPUT=OUTPUT",
+        help="put a parent output into the inputs, e.g. vasp/POSCAR=vasp/CONTCAR",
+    )
     attempt.set_defaults(handler=handle_attempt_new)
+    correct = attempt_commands.add_parser(
+        "correct", help="fix an attempt's change or reason; the earlier text is kept"
+    )
+    correct.add_argument("task")
+    correct.add_argument("--attempt", type=int, help="attempt to correct (default: latest)")
+    correct.add_argument("--change")
+    correct.add_argument("--reason")
+    correct.set_defaults(handler=handle_attempt_correct)
+    compare = attempt_commands.add_parser(
+        "compare", help="what differs between two attempts' inputs and outputs"
+    )
+    compare.add_argument("task")
+    compare.add_argument("first", type=int)
+    compare.add_argument("second", type=int)
+    compare.set_defaults(handler=handle_attempt_compare)
     record = attempt_commands.add_parser(
         "record", help="log files you wrote in the task (inputs, scripts) with their checksums"
     )

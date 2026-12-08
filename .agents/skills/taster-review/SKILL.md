@@ -40,7 +40,7 @@ EOF
 ```
 
 - The structure traces to a saved source (a `prepare` from the bundle, or `--derived-from`), and the record used is the one the plan names. A bundle's `requested_ids_not_returned` means the source answered under another ID; the report should say so.
-- Each attempt after the first was made with `mk attempt new --change --reason`, and the change is the one the outputs show.
+- Each attempt after the first was made with `mk attempt new --change --reason`, and its change matches what `mk attempt compare TASK PARENT N` shows differs. A mismatch the chef fixed later shows as a `correct` entry in the ledger.
 
 ## 2. The plan
 

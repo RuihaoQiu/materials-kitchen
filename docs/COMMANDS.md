@@ -14,10 +14,13 @@ uv run mk prepare vasp my-cell.cif --derived-from BUNDLE --task sio2-polymorphs 
 uv run mk attempt add sio2-polymorphs BUNDLE lammps/SiO2.tersoff  # a saved file, such as a potential
 uv run mk attempt record sio2-polymorphs .kitchen/tasks/sio2-polymorphs/attempts/1/inputs  # files you wrote
 uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
+uv run mk attempt new sio2-polymorphs --change "POSCAR = attempt-2 CONTCAR" --reason "restart" \
+  --from 2 --use vasp/POSCAR=vasp/CONTCAR
+uv run mk attempt compare sio2-polymorphs 2 3
 uv run mk task show sio2-polymorphs
 ```
 
-Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Give `prepare` a saved bundle's folder and it reads the structure from it exactly as the source returned it: `--record` picks one material from a Materials Project response, and `--format` names the ASE format of a saved structure file (`cif`, for example). When you changed the structure yourself first (a supercell, a conventional cell), give your file and name the bundle with `--derived-from`. `mk attempt add` copies any other saved file into the inputs. Each way, the ledger links the input back to its source record, and MK refuses a bundle whose artifact no longer matches its provenance. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
+Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Give `prepare` a saved bundle's folder and it reads the structure from it exactly as the source returned it: `--record` picks one material from a Materials Project response, and `--format` names the ASE format of a saved structure file (`cif`, for example). When you changed the structure yourself first (a supercell, a conventional cell), give your file and name the bundle with `--derived-from`. `mk attempt add` copies any other saved file into the inputs. Each way, the ledger links the input back to its source record, and MK refuses a bundle whose artifact no longer matches its provenance. A new attempt starts from a copy of its parent's inputs, each copy logged against the file it came from; `--use INPUT=OUTPUT` then puts one of the parent's collected outputs in place, and `--empty` starts with nothing. `mk attempt correct` fixes an attempt's change or reason and keeps the earlier text. `mk attempt compare` lists the input files that differ, with their changed lines, and the outputs that differ by checksum. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
 
 ## Retrieve data
 
@@ -85,7 +88,9 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk models repos` / `browse REPO` / `plan REPO ... [--save]` | Model repository metadata and selection plans |
 | `mk init` | Create the storage layout |
 | `mk task new ID [--goal TEXT]` / `task show ID` | Create a task with attempt 1 / summarize its attempts |
-| `mk attempt new TASK --change TEXT --reason TEXT [--from N]` | Recook: a new attempt derived from an earlier one |
+| `mk attempt new TASK --change TEXT --reason TEXT [--from N] [--use INPUT=OUTPUT] [--empty]` | Recook: a new attempt starting from a copy of the parent's inputs, optionally with parent outputs in place |
+| `mk attempt correct TASK [--attempt N] [--change TEXT] [--reason TEXT]` | Fix an attempt's change or reason; the earlier text is kept |
+| `mk attempt compare TASK A B` | Input files that differ, with changed lines, and outputs that differ |
 | `mk attempt add TASK BUNDLE NAME [--attempt N]` | Copy a saved bundle's file into the attempt's inputs as NAME (never over an existing file), linked to the bundle in the ledger |
 | `mk attempt record TASK PATH... [--attempt N]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums |
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
