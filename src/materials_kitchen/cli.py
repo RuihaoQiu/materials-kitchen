@@ -83,6 +83,10 @@ def handle_collect(args: argparse.Namespace) -> dict[str, Any]:
     return cooking.collect(*_task_context(args), args.files)
 
 
+def handle_remote_read(args: argparse.Namespace) -> dict[str, Any]:
+    return cooking.read_run_folder(*_task_context(args), args.remote_command)
+
+
 def handle_cancel(args: argparse.Namespace) -> dict[str, Any]:
     return cooking.cancel(*_task_context(args))
 
@@ -386,6 +390,18 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
     collect = commands.add_parser("collect", help="copy named files back from the run folder")
     collect.add_argument("task")
     collect.add_argument("files", nargs="+", help="paths inside the run folder, e.g. vasp/OUTCAR")
+    remote_read = commands.add_parser(
+        "remote-read",
+        help="run grep, tail, head, wc or ls in the run folder, on record",
+        usage="mk remote-read TASK [--attempt N] -- COMMAND [ARG ...]",
+    )
+    remote_read.add_argument("task")
+    remote_read.add_argument(
+        "remote_command",
+        nargs="+",
+        metavar="COMMAND",
+        help="after --, e.g. -- grep -c 'General timing' vasp/OUTCAR",
+    )
     status = commands.add_parser("status", help="scheduler state of the attempt's job")
     status.add_argument("task")
     cancel = commands.add_parser("cancel", help="kill the attempt's job (owner approves)")
@@ -394,6 +410,7 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
         submit: handle_submit,
         preview: handle_preview,
         collect: handle_collect,
+        remote_read: handle_remote_read,
         status: handle_status,
         cancel: handle_cancel,
     }

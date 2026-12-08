@@ -14,6 +14,8 @@ SSH_OPTIONS = ["-oBatchMode=yes", "-oConnectTimeout=8", "-oStrictHostKeyChecking
 SCP_OPTIONS = [*SSH_OPTIONS, "-O"]
 TRANSFER_TIMEOUT = 300
 REASON_LIMIT = 500
+# ssh exits with 255 when it cannot connect, so the remote command never ran.
+SSH_FAILED = 255
 SCHEDULERS = {
     "slurm": {
         "job_id": r"[0-9]+(?:_[0-9]+)?",
@@ -114,14 +116,32 @@ def copy_from(host, remote_path, local_path):
     return _transfer(["scp", *SCP_OPTIONS, f"{checked_host(host)}:{remote_path}", str(local_path)])
 
 
+def remote_result(host, line):
+    """Run one shell line on the remote host and return it finished, whatever its exit status."""
+    result = _run(["ssh", *SSH_OPTIONS, checked_host(host), line])
+    if result.returncode == SSH_FAILED:
+        raise ValueError(f"ssh failed: {result.stderr[:REASON_LIMIT].strip()}")
+    return result
+
+
 def _transfer(command):
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=TRANSFER_TIMEOUT)
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError(f"{command[0]} timed out after {TRANSFER_TIMEOUT} s") from exc
+    result = _run(command)
     if result.returncode:
         raise ValueError(f"remote command failed: {result.stderr[:REASON_LIMIT].strip()}")
     return result.stdout
+
+
+def _run(command):
+    try:
+        return subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=TRANSFER_TIMEOUT,
+            stdin=subprocess.DEVNULL,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"{command[0]} timed out after {TRANSFER_TIMEOUT} s") from exc
 
 
 def scheduler_check(job_id=None):

@@ -10,14 +10,13 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Kitchen
 
-- [ ] Searches the agent runs on the remote server leave no record. Add a recorded, read-only remote search (for example `mk remote-read --task T -- grep ...`): only `grep`, `tail`, `head`, `wc` and `ls`, only in the task's remote folder, with strict SSH host-key checking, logging the command and a checksum of its output. Needs cluster access.
+- [ ] `mk remote-read` runs one command with no pipes, so the skills' `awk` commands (thermo averages and drift, last force block) can't run on record; the chef collects the file or uses a raw `ssh`. A recorded pipeline would need its own safety design (`awk` can run `system()`).
 - [ ] `mk submit` and `mk cancel` support LSF only. Add Slurm (`#SBATCH` lines, `sbatch`, `scancel`) when a Slurm cluster is connected.
 - [ ] CP2K and GPUMD outputs (including NEP training's `loss.out`) have no skill like `vasp-outcar`. Write one when a task first produces a real output, and test its commands against that output.
 - [ ] `source_report.py` is more complicated than its job needs.
 - [ ] `models.py` has its own HTTP downloader instead of using the bounded one in `sources/http.py`.
 - [ ] COD didn't respond (ReadTimeout), and the COD connector can only fetch a CIF by ID, not search by formula. (batio3-tetragonal-relax)
 - [ ] `mk prepare vasp` rewrites the POSCAR in Cartesian coordinates and leaves an `INCAR.template` next to the chef's INCAR; the template is noise once INCAR exists. (si-lattice-pbe)
-- [ ] `mk collect` needs exact file names, and MK can't list a run folder, so the chef falls back to a raw `ssh ls`. (si-lattice-pbe)
 - [ ] `mk models plan` has no `--task`; the plan file lands in `.kitchen/models/plans/` and `mk attempt record` refuses it as outside the task, so it must be copied into the task by hand to reach the ledger. (si-mlip-check)
 - [ ] `mk prepare lammps` writes `in.lammps.template` next to the chef's own input. (cu-eam-md)
 - [ ] The NIST connector saves IPR pages as raw HTML; the computed reference properties (a0, E_coh, Cij) needed for acceptance criteria can only be pulled out by ad-hoc parsing. (cu-eam-md)
@@ -35,6 +34,8 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 ### Kitchen
 
+- [x] 2026-12-08 Reads on the cluster are on record. `mk remote-read TASK [--attempt N] -- COMMAND` runs one `grep`, `tail`, `head`, `wc` or `ls` in the attempt's run folder, with strict host-key checking, every argument quoted and paths outside the folder (absolute, `~`, `..`, also after an option) and POTCARs refused before anything is sent. It returns the output and logs a `remote-read` entry with the command, exit status, line count and the SHA-256 of the output; a search that finds nothing is reported, and a lost connection records nothing. `ls -R` lists what there is to collect, so `mk collect` no longer needs a raw `ssh ls` (si-lattice-pbe). The `vasp-outcar`, `lammps-log` and `ase-log` skills route their grep/tail reads through it, and `taster-review` checks that quoted lines have a matching read. PR #NN.
+  - Eval: tasting a finished VASP run, the chef checks completion and energies with `mk remote-read` rather than `ssh`, finds file names with `-- ls -R` before `mk collect`, and every OUTCAR line quoted in `decisions.md` has a `remote-read` ledger entry whose command produces it; the reviewer reruns one and gets the same SHA-256.
 - [x] 2026-12-08 Six small fixes. `mk prepare` takes its output folder after the options too (cu-vacancy-eam); writes the structure without a CONTCAR's velocity block (si-bands-pbe); and writes LAMMPS data files with a `Masses` section (cu-eam-md). `mk submit` removes `__pycache__`, `.pyc` and `.DS_Store` from the inputs before copying and recording, and lists them (si-mlip-check). `mk models browse` says GitHub is rate-limiting and to retry later on HTTP 429 (si-mlip-check). New `mk settings` shows whether each setting in `.env.example` is set, in the environment or `.env`, never its value (batio3-tetragonal-relax). PR #43.
   - Eval: a chef prepares from a CONTCAR or a bundle with the output folder anywhere on the line and never edits the POSCAR or data file by hand; no submitted run folder or ledger holds a cache file; and during setup the agent checks settings with `mk settings` instead of reading `.env`.
 - [x] 2026-12-08 Task paths and attempts resolve the same way. `mk attempt record`, `mk preview` and `mk submit` take a path from the task's folder (`attempts/1/inputs/vasp/job.lsf`) as well as from the current folder, and act on the attempt the path is in, so attempt 1 no longer needs `--attempt 1` once attempt 2 exists; an explicit `--attempt` still wins, and a script from another attempt is refused. Recording paths from two attempts at once asks for `--attempt` (cu-vacancy-eam, cu-vacancy-mace). PR #41.

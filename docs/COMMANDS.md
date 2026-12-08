@@ -73,11 +73,13 @@ uv run mk queues                                             # free capacity per
 uv run mk preview si-lattice-pbe attempts/1/inputs/vasp/job.lsf
 uv run mk submit si-lattice-pbe attempts/1/inputs/vasp/job.lsf --potcar-set potpaw_PBE
 uv run mk status si-lattice-pbe
+uv run mk remote-read si-lattice-pbe -- grep -c "General timing" vasp/OUTCAR   # on record
+uv run mk remote-read si-lattice-pbe -- ls -R                # what there is to collect
 uv run mk collect si-lattice-pbe vasp/OUTCAR vasp/OSZICAR vasp/4477901.out   # .out: LSF's job report
 uv run mk attempt outcome si-lattice-pbe passed --note "criteria 1-7 met; a = 5.4687 A"
 ```
 
-The chef writes the job script; the owner picks the queue and time after seeing `mk queues` and the chef's estimate, and approves each `submit` and `cancel` in chat. When `collect` brings back LSF's job report (the `-o` file), MK records a `usage` entry: run, CPU and turnaround time, peak memory, and core-hours used next to those requested. `mk task show` lists each attempt's usage and the chef's recorded outcome, which makes the next estimate easier. Each attempt runs in its own folder, `runs/TASK/attempt-N/` under `MATERIALS_REMOTE_ROOT`.
+The chef writes the job script; the owner picks the queue and time after seeing `mk queues` and the chef's estimate, and approves each `submit` and `cancel` in chat. When `collect` brings back LSF's job report (the `-o` file), MK records a `usage` entry: run, CPU and turnaround time, peak memory, and core-hours used next to those requested. `mk task show` lists each attempt's usage and the chef's recorded outcome, which makes the next estimate easier. Each attempt runs in its own folder, `runs/TASK/attempt-N/` under `MATERIALS_REMOTE_ROOT`. `mk remote-read TASK -- COMMAND` reads that folder where it is: it runs one `grep`, `tail`, `head`, `wc` or `ls`, with paths inside the folder, no pipes, globs or redirection, and no POTCAR (its TITEL lines are in the `submit` entry), and records the command, its exit status, line count and the SHA-256 of its output in the ledger, so a line quoted in `decisions.md` can be checked against the read that produced it.
 
 ## All commands
 
@@ -103,6 +105,7 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk preview TASK SCRIPT [--attempt N]` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity, with warnings; changes nothing |
 | `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. `__pycache__` folders, `.pyc` and `.DS_Store` files in the inputs are removed first and listed. LSF only; needs the owner's approval |
 | `mk status TASK` / `mk cancel TASK` | Scheduler state of the attempt's job / kill it (cancel needs the owner's approval) |
+| `mk remote-read TASK [--attempt N] -- COMMAND [ARG...]` | Run one `grep`, `tail`, `head`, `wc` or `ls` in the attempt's run folder, paths inside it only and never a POTCAR; returns the output and records the command, exit status and output checksum. A search that finds nothing is reported, not refused |
 | `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums; an LSF job report among them records the job's actual use |
 | `mk attempt outcome TASK passed\|failed --note TEXT [--attempt N]` | Record the chef's verdict on an attempt against the plan's criteria; a later verdict is shown, the earlier kept |
 | `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--record ID] [--format FMT] [--derived-from BUNDLE]` | Write a structure and draft input scaffold from a structure file or a saved bundle; `structure` as ENGINE writes only `structure.extxyz`, for a Python or ASE script |
