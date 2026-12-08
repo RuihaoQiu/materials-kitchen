@@ -1,14 +1,20 @@
 # Materials Kitchen
 
+[![CI](https://github.com/RuihaoQiu/materials-kitchen/actions/workflows/ci.yml/badge.svg)](https://github.com/RuihaoQiu/materials-kitchen/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Materials Kitchen (MK) is a kitchen for AI agents doing computational materials science. You own the restaurant; the agents are the chefs; MK is the kitchen they cook in.
+
+[![Owner, chefs and kitchen](docs/images/kitchen-map.png)](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html)
+
+Click the picture for the [interactive version](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html), with the cooking loop and how MK compares with other agent systems. [Concepts](docs/CONCEPTS.md) explains the idea in words.
 
 | Role | Who | Decides |
 | --- | --- | --- |
 | **Owner** | You | The goal, the budget, and every job that runs |
 | **Chef** | An AI agent | Every scientific choice: sources, functional, cutoffs, potentials, protocol, whether a result is good |
 | **Kitchen** | MK | Nothing scientific. It fetches data, prepares inputs, runs approved jobs on the cluster and records every step |
-
-The [concepts page](docs/CONCEPTS.md) explains the idea; [kitchen-concept.html](docs/kitchen-concept.html) draws it (download and open it in a browser).
 
 ## The brigade
 
@@ -77,3 +83,7 @@ uv run ruff check .
 ```
 
 See [testing](TESTING.md) for coverage and limits.
+
+## License
+
+MIT; see [LICENSE](LICENSE). Some skills adapt material from other projects; see [third-party notices](THIRD_PARTY_NOTICES.md).

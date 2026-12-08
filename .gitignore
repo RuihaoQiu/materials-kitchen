@@ -11,3 +11,6 @@ __pycache__/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Private notes kept next to public docs, e.g. docs/clusters/NAME.local.md
+*.local.md

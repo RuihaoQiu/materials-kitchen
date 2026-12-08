@@ -12,7 +12,7 @@ The local MACE-MP-0 Small checkpoint was removed after this decision. Its ignore
 | Mac, in ignored `.kitchen/` | Tasks (plan, decisions, report, ledger), saved source bundles, model metadata and selection plans, small collected outputs |
 | Cluster, under `MATERIALS_REMOTE_ROOT` | Licensed libraries, model weights, runtimes and runs |
 
-MK runs on the Mac and drives the cluster over SSH, so the cluster holds no copy of MK's code. On QiMing the root is `/work/phy-qiurh/mk` ([cluster notes](clusters/qiming.md)):
+MK runs on the Mac and drives the cluster over SSH, so the cluster holds no copy of MK's code. On QiMing the root is a folder in the owner's home, set in `.env` ([cluster notes](clusters/qiming.md)):
 
 ```text
 <MATERIALS_REMOTE_ROOT>/
