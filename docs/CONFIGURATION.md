@@ -46,7 +46,7 @@ Keep credentials out of URLs, command arguments, reports and commits.
 
 ## Remote engines
 
-Model weights and scientific execution stay on remote servers; see [remote runtime organization](REMOTE-RUNTIMES.md). The connected cluster is CCSE QiMing (LSF); its access, queues, builds, runtimes and models are in the [cluster notes](clusters/qiming.md).
+Model weights and scientific execution stay on remote servers; see [remote runtime organization](REMOTE-RUNTIMES.md). The connected cluster is QiMing (LSF). The [cluster guide](clusters/qiming.md) says how MK uses it; its access, queues, builds, runtimes and models are in the ignored local note next to the guide.
 
 | Component | What MK does | What the chef supplies |
 | --- | --- | --- |
