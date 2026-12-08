@@ -25,6 +25,17 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 - [ ] The NIST connector saves IPR pages as raw HTML; the computed reference properties (a0, E_coh, Cij) needed for acceptance criteria can only be pulled out by ad-hoc parsing. (cu-eam-md)
 - [ ] `mk preview` compares a job with queue-wide totals only (`v3-64`: 2036 free cores but 5213 pending jobs), so it can't say whether a 4-core, 15-minute job would start soon. (si-mlip-check)
 - [ ] `mk submit` uploads and records everything under `inputs/`, including `__pycache__/*.pyc` left by a local compile check; it doesn't skip caches or other junk files. (si-mlip-check)
+- [ ] `mk prepare vasp` on a CONTCAR copies its zero-velocity block into the new POSCAR (a second `Cartesian` block of zeros); the chef strips it by hand. (si-bands-pbe)
+- [ ] Running a helper tool on the cluster for input generation (vaspkit) leaves no record in MK: the command, its stdin and the files it wrote or deleted live only in `decisions.md`, and the outputs come back by raw `scp -O`. (si-bands-pbe)
+- [ ] `mk attempt new --use vasp/CHGCAR=vasp/CHGCAR` routes the density through the laptop (`mk collect` down, `mk submit` back up); fine for small cells, heavy for large CHGCARs. No way to reuse a parent's remote output in place. (si-bands-pbe)
+- [ ] Attempts collected before usage recording existed show `usage: null` in `mk task show`, with no way to backfill from their already-collected `.out` files. (si-bands-pbe)
+- [ ] `mk prepare lammps BUNDLE --record mp-30` is refused ("the bundle has no record mp-30; it holds mp-aaaaaabe"). A bundle saved before PR #36 says "custom API query" and lists no requested or returned ids, so the chef must know MP's new id. Accept a legacy id that maps to a held record, or name the mapping in the error. (cu-vacancy-eam)
+- [ ] `mk preview TASK attempts/N/inputs/lammps/job.lsf`, the form `docs/clusters/qiming.md` shows, fails with "the job script must be a file in attempt N's inputs folder"; only a path from the repository root (`.kitchen/tasks/TASK/attempts/...`) works. (cu-vacancy-eam)
+- [ ] `mk prepare ENGINE BUNDLE --record ID OUTPUT` fails with "unrecognized arguments" when the output folder follows the options; it must come before them. (cu-vacancy-eam)
+- [ ] A station chef running as a subagent cannot write the task's `report.md` (the harness blocks report files from subagents), so the head chef has to write it from the chef's text, as in cu-eam-md. (cu-vacancy-eam)
+- [ ] `mk prepare structure BUNDLE --record mp-30` fails ("the bundle has no record mp-30; it holds mp-aaaaaabe"): the legacy MP id the query used is not accepted as an alias of the new-format id the bundle stores. The message names the id to use. (cu-vacancy-mace)
+- [ ] `mk preview` and `mk submit` check the script against the latest attempt even when its path names an earlier one (`attempts/1/...`), so once attempt 2 exists attempt 1 needs `--attempt 1`; the attempt could be taken from the path. (cu-vacancy-eam)
+- [ ] `mk attempt record TASK PATH` resolves `PATH` against the current directory, though its help says "files or folders inside the task": `attempts/1/inputs/x.py` from the repository root fails with "does not exist", while `.kitchen/tasks/TASK/attempts/1/inputs/x.py` works. (cu-vacancy-mace)
 
 ### Agent
 
