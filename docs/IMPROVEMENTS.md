@@ -1,6 +1,6 @@
 # Improvements
 
-The to-do list and record of fixes for both halves of the system: the **kitchen** (MK's code) and the **agent** (its instructions in `AGENTS.md`, `docs/` and skills). See the "Improving the kitchen" rules in [AGENTS.md](AGENTS.md).
+The to-do list and record of fixes for both halves of the system: the **kitchen** (MK's code) and the **agent** (its instructions in `AGENTS.md`, `docs/` and skills). See the "Improving the kitchen" rules in [AGENTS.md](../AGENTS.md).
 
 1. Using MK on a task, note any friction in the task's `report.md` and add it here under **Open**.
 2. Fix it in a separate builder session on a branch: kitchen problems get code plus a test that fails before the fix; agent problems get a change to `AGENTS.md`, `docs/` or a skill.

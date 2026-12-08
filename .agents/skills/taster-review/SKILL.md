@@ -106,6 +106,6 @@ Two or three sentences on why, naming the findings that decide it.
 ## Kitchen feedback
 ```
 
-For each finding, say whether it is a demonstrated flaw or a detail the record leaves open, and mark any behaviour you recall rather than checked as "unverified". A finding the owner must decide (scope, cost, an extra run) names the owner, not a chef. Under **Kitchen feedback**, list anything in MK that got in the way, not scientific findings, and add each item under Open in `IMPROVEMENTS.md`.
+For each finding, say whether it is a demonstrated flaw or a detail the record leaves open, and mark any behaviour you recall rather than checked as "unverified". A finding the owner must decide (scope, cost, an extra run) names the owner, not a chef. Under **Kitchen feedback**, list anything in MK that got in the way, not scientific findings, and add each item under Open in `docs/IMPROVEMENTS.md`.
 
 Draws on the [AtomisticSkills peer-review skill](https://github.com/learningmatter-mit/AtomisticSkills/blob/0aee5ec716616344a5420af74a6c43cf92fdc9ce/skills/general-peer-review/SKILL.md) (MIT), rewritten for MK's tasks and records.
