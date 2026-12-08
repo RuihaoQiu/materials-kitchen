@@ -26,6 +26,7 @@ The owner can now browse sources and models (`mk catalog`, `mk models browse mac
 2. The Materials Project key is free: the owner gets it from their Materials Project dashboard and adds `MP_API_KEY=...`. Check it with `uv run mk source mp`.
 3. The other public sources need no key. `uv run mk source-report` probes them all and saves small samples; read each source's status, since a finished run does not mean every source answered.
 4. Licensed or private sources (ICSD, group folders, local references) need settings the owner chooses; see `docs/CONFIGURATION.md`.
+5. `uv run mk settings` shows which settings are set and where (environment or `.env`), without their values.
 
 The owner can now fetch structures and reference data, each saved with its provenance.
 

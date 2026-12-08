@@ -11,6 +11,9 @@ from pathlib import Path
 from materials_kitchen.paths import PROJECT_ROOT
 
 ENV_FILE_NAME = ".env"
+ENV_EXAMPLE_NAME = ".env.example"
+# "NAME=" or "# NAME=" in .env.example, the list of every setting MK reads.
+SETTING_LINE = re.compile(r"^#?\s*([A-Z][A-Z0-9_]*)=")
 DEFAULT_STORAGE_DIR = ".kitchen"
 UPLOADS_DIR = "uploads"
 QUOTED_VALUE = re.compile(r"([\"'])(.*?)\1\s*(?:#.*)?")
@@ -20,6 +23,20 @@ INLINE_COMMENT = " #"
 def setting(name: str) -> str | None:
     """Return a non-empty setting from the environment, else from .env, else None."""
     return os.environ.get(name) or _env_file_setting(name)
+
+
+def setting_sources() -> dict[str, str | None]:
+    """Where each setting named in .env.example is set ("environment", ".env" or None)."""
+    example = PROJECT_ROOT / ENV_EXAMPLE_NAME
+    lines = example.read_text(encoding="utf-8").splitlines() if example.is_file() else []
+    names = [match[1] for line in lines if (match := SETTING_LINE.match(line))]
+    return {name: _setting_source(name) for name in dict.fromkeys(names)}
+
+
+def _setting_source(name: str) -> str | None:
+    if os.environ.get(name):
+        return "environment"
+    return ENV_FILE_NAME if _env_file_setting(name) else None
 
 
 def storage_root() -> Path:

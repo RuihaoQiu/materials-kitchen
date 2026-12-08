@@ -12,6 +12,9 @@ import requests
 from materials_kitchen import config
 from materials_kitchen.paths import DATA_DIR
 
+HTTP_FORBIDDEN = 403
+HTTP_TOO_MANY_REQUESTS = 429
+
 REPOSITORIES = json.loads((DATA_DIR / "model_repositories.json").read_text(encoding="utf-8"))
 MAX_BYTES = 2 * 1024 * 1024
 
@@ -75,11 +78,15 @@ def get_json(provider, suffix="", params=None):
             )
             with response:
                 if response.status_code != 200:
-                    if (
-                        response.status_code in (403, 429)
+                    limited = response.status_code == HTTP_TOO_MANY_REQUESTS or (
+                        response.status_code == HTTP_FORBIDDEN
                         and response.headers.get("X-RateLimit-Remaining") == "0"
-                    ):
-                        raise ValueError("GitHub metadata rate limit reached; retry later")
+                    )
+                    if limited:
+                        raise ValueError(
+                            "GitHub is rate-limiting unauthenticated metadata requests"
+                            f" (HTTP {response.status_code}); retry later"
+                        )
                     raise ValueError("GitHub metadata returned HTTP " + str(response.status_code))
                 if int(response.headers.get("Content-Length", "0")) > MAX_BYTES:
                     raise ValueError("Metadata exceeds 2 MiB cap")

@@ -291,3 +291,13 @@ def test_preview_warns_when_wall_time_exceeds_the_queue_limit(kitchen) -> None:
 def test_queue_script_prints_one_line_per_queue() -> None:
     # A real newline inside awk's printf string breaks awk on the cluster.
     assert '%s\\n"' in cooking.QUEUE_CAPACITY
+
+
+def test_submit_leaves_python_caches_and_finder_files_out(kitchen) -> None:
+    root, inputs = kitchen
+    (inputs / "__pycache__").mkdir()
+    (inputs / "__pycache__" / "run.cpython-312.pyc").write_bytes(b"cache")
+    (inputs / ".DS_Store").write_bytes(b"finder")
+    submit(kitchen)
+    recorded = {Path(item["path"]).name for item in last_entry(root)["inputs"]}
+    assert not {"run.cpython-312.pyc", ".DS_Store"} & recorded

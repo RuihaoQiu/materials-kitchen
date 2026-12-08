@@ -126,3 +126,9 @@ def test_inventory_checks_visibility_without_running_engines(isolated_settings: 
     assert "awaiting" in result["vasp"]["status"] and "awaiting" in result["pytorch"]["status"]
     assert result["nep"]["status"] == "metadata adapter only"
     run.assert_not_called()
+
+
+def test_lammps_data_lists_each_type_mass(atoms, tmp_path: Path) -> None:
+    # Pair styles other than eam/alloy take masses from the data file.
+    engines.prepare("lammps", atoms, tmp_path / "lammps", source=ORIGIN)
+    assert "Masses" in (tmp_path / "lammps" / "structure.data").read_text()

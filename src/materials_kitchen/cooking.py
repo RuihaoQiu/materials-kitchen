@@ -7,6 +7,7 @@ kitchen reads the request from the script, moves files, and records each step in
 
 import re
 import shlex
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,9 @@ RELATIVE_PATH = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_+-][A-
 WALL_TIME = re.compile(r"(?:([0-9]+):)?([0-9]+)")
 REQUIRED_OPTIONS = ("-q", "-n", "-W")
 POTCAR_SPEC = "POTCAR.spec"
+# Left by a compile check or Finder; never inputs, so submit removes them before copying.
+CACHE_FOLDERS = ("__pycache__",)
+CACHE_FILES = (".DS_Store", "*.pyc")
 MINUTES_PER_HOUR = 60
 SECONDS_PER_HOUR = 3600
 # LSF ends each job report (the -o file) with a resource usage summary; MK keeps these lines.
@@ -54,6 +58,7 @@ def submit(
     if specs and not potcar_set:
         raise ValueError("the inputs have a POTCAR.spec; choose the library set with --potcar-set")
     host, run_dir = _host(), run_folder(task_id, attempt)
+    removed = _remove_caches(inputs)
     compute.remote_run(host, f"mkdir -p {run_dir.rsplit('/', 1)[0]} && mkdir {run_dir}")
     potcars = _stock_run_folder(host, run_dir, inputs, specs, potcar_set)
     script_dir = _relative(script.parent, inputs)
@@ -62,6 +67,8 @@ def submit(
     if not submitted:
         raise ValueError(f"bsub did not report a job ID: {output.strip()[:200]}")
     result = {"job_id": submitted[1], "remote_dir": run_dir, "potcars": potcars}
+    if removed:
+        result["removed_caches"] = removed
     arguments = {"script": _relative(script, inputs), "potcar_set": potcar_set} | request
     files = tasks.file_records(root, [inputs])
     tasks.record(root, task_id, attempt, "submit", inputs=files, arguments=arguments, result=result)
@@ -207,6 +214,16 @@ def run_folder(task_id: str, attempt: int) -> str:
     if not root:
         raise ValueError("set MATERIALS_REMOTE_ROOT to the remote folder that holds runs/")
     return f"{root}/runs/{task_id}/attempt-{attempt}"
+
+
+def _remove_caches(inputs: Path) -> list[str]:
+    folders = [path for name in CACHE_FOLDERS for path in inputs.rglob(name) if path.is_dir()]
+    files = [path for name in CACHE_FILES for path in inputs.rglob(name) if path.is_file()]
+    for folder in folders:
+        shutil.rmtree(folder)
+    for file in files:
+        file.unlink(missing_ok=True)  # a .pyc may have gone with its __pycache__ folder
+    return sorted(path.relative_to(inputs).as_posix() for path in [*folders, *files])
 
 
 def _stock_run_folder(

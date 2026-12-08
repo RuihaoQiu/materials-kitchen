@@ -121,3 +121,22 @@ def test_saved_plan_never_claims_the_artifact_was_downloaded(tmp_path: Path) -> 
     saved = json.loads(Path(result["plan_file"]).read_text())
     assert not saved["weights_downloaded"] and not saved["artifact_sha256_verified"]
     assert saved["runtime"] is None
+
+
+class RateLimited:
+    """GitHub's answer to too many unauthenticated metadata requests."""
+
+    status_code = 429
+    headers: dict[str, str] = {}
+
+    def __enter__(self) -> "RateLimited":
+        return self
+
+    def __exit__(self, *exc: object) -> bool:
+        return False
+
+
+def test_rate_limited_browse_says_to_retry_later(isolated_settings: Path) -> None:
+    with patch.object(models.requests.Session, "get", return_value=RateLimited()):
+        with pytest.raises(ValueError, match="retry later"):
+            models.get_json("mace", "/releases")
