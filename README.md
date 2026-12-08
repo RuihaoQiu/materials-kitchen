@@ -55,7 +55,7 @@ Settings, the cluster connection and what each engine needs are in [install and 
 ## What is connected
 
 - **Sources:** Materials Project, AFLOW, COD, ICSD, NOMAD, Materials Cloud, MPtrj, OpenKIM and NIST potentials, published archives, group folders, and your own uploads (`mk catalog` lists them). Each response is saved with its provenance.
-- **Engines:** VASP, CP2K and LAMMPS on the CCSE QiMing cluster (LSF), and a MACE CPU runtime. See the [cluster notes](docs/clusters/qiming.md).
+- **Engines:** VASP, CP2K and LAMMPS on the QiMing cluster (LSF), and a MACE CPU runtime. See the [cluster notes](docs/clusters/qiming.md).
 - **Models:** metadata from the official MACE, CHGNet, SevenNet and NEP repositories. Weights live only on the cluster ([remote runtimes](docs/REMOTE-RUNTIMES.md)).
 - **Skills** in [`.agents/skills/`](.agents/skills/):
   - `vasp-relaxation`, `vasp-static`, `vasp-bands`, `vasp-outcar` and `vasp-errors` for VASP
