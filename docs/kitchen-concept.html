@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Materials Kitchen</title>
+<!-- Icons: Google Material Symbols (Apache 2.0), only the glyphs this page uses. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=alt_route,arrow_back,arrow_forward,construction,cyclone,database,dns,download,edit_note,fact_check,history,lightbulb,local_fire_department,menu_book,neurology,person,rate_review,receipt_long,restaurant,science,search,skillet,supervisor_account,task_alt,tune,visibility&display=block">
 <style>
   :root {
     --bg: #faf8f5; --panel: #ffffff; --ink: #1f2328; --muted: #5d6670; --line: #e3ddd4;
@@ -55,25 +57,34 @@
   .zone-head h3 { margin: 0; font-size: 1.25rem; }
   .zone-head p { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
   .mods { display: grid; gap: 8px; flex: 1; }
-  .chef .mods { grid-template-columns: 1fr 1fr; }
+  .chef .mods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kitchen .mods { grid-template-columns: repeat(3, 1fr); }
   .mod { font: inherit; text-align: left; color: var(--ink); background: var(--soft); border: 2px solid transparent; border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-height: 104px; transition: border-color 0.15s, transform 0.15s; }
-  .mod b { font-size: 1rem; }
+  .mod b { font-size: 1rem; white-space: nowrap; }
   .mod .what { font-size: 0.82rem; color: var(--muted); line-height: 1.35; }
   .mod .where { margin-top: auto; font-size: 0.72rem; font-weight: 700; color: var(--c); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .mod:hover { border-color: var(--c); transform: translateY(-1px); }
   .mod[aria-pressed="true"] { border-color: var(--c); background: var(--panel); box-shadow: 0 0 0 3px var(--soft); }
   .mod:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-  .brigade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .brigade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .brigade .head-pick { grid-column: 1 / -1; }
-  .mod.chef-pick { min-height: 0; padding: 8px 10px; background: var(--panel); border-color: var(--soft); }
+  .ico {
+    font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal;
+    font-size: 1.3em; line-height: 1; vertical-align: -0.25em; letter-spacing: normal;
+    white-space: nowrap; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased;
+    color: var(--c); margin-right: 6px; user-select: none;
+  }
+  .chef-pick b { display: flex; align-items: center; justify-content: center; font-size: 0.92rem; }
+  .chef-pick .ico { margin-right: 4px; }
+  .zone-head h3 .ico { font-size: 1.4em; vertical-align: -0.3em; }
+  .mod.chef-pick { min-height: 0; padding: 8px 4px; background: var(--panel); border-color: var(--soft); }
   .mod.chef-pick b { font-size: 0.95rem; text-align: center; }
   .mod.chef-pick[aria-pressed="true"] { background: var(--soft); }
   .shared { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); text-align: center; border-top: 1px dashed var(--line); padding-top: 8px; }
-  .books { font-size: 0.85rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
+  .books { --c: var(--kitchen); font-size: 0.85rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
   .link { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 0 4px; }
   .link div { font-size: 0.74rem; color: var(--muted); text-align: center; line-height: 1.25; }
-  .link .arr { display: block; font-size: 1.7rem; line-height: 1; color: var(--ink); }
+  .link .arr { display: block; margin: 0 auto 2px; font-size: 1.6rem; vertical-align: 0; color: var(--ink); }
   .mdetail { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 18px; }
   .mhead h3 { margin: 0; font-size: 1.3rem; }
   .mhead p { margin: 4px 0 8px; color: var(--muted); max-width: 780px; }
@@ -86,7 +97,7 @@
   .loop svg { width: 100%; height: auto; display: block; }
   .station rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: stroke 0.15s, fill 0.15s; }
   .station text { fill: var(--ink); font-size: 14px; font-weight: 600; pointer-events: none; }
-  .station text.num { fill: var(--muted); font-size: 11px; font-weight: 700; }
+  .station text.sym { font-family: "Material Symbols Rounded"; font-size: 24px; font-weight: normal; fill: var(--chef); }
   .station text.small { fill: var(--muted); font-size: 11.5px; font-weight: 400; }
   .arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; }
   .arrow.recook { stroke: var(--chef); stroke-dasharray: 6 5; }
@@ -158,49 +169,49 @@
 <body>
 <main>
   <h1>Materials Kitchen</h1>
-  <p class="lede">A kitchen for computational materials science. An AI agent cooks, the kitchen supplies tools and keeps the books, and you own the restaurant.</p>
+  <p class="lede">A kitchen for computational materials science. AI agents cook, the kitchen supplies the tools and keeps the books, and you own the restaurant.</p>
 
-  <p class="sub" style="margin-top:22px">Owner, chefs and kitchen. The owner talks to the head chef, and only chefs work the kitchen. Select a chef or a module to see what's in it.</p>
+  <p class="sub" style="margin-top:22px">Click any chef or card to see what is inside.</p>
   <section class="map" aria-label="Owner, chef and kitchen">
     <div class="zone owner">
-      <div class="zone-head"><div class="who">You</div><h3>Owner</h3><p>Gives orders to the head chef, and decides what each job may spend.</p></div>
+      <div class="zone-head"><div class="who">You</div><h3><span class="ico" aria-hidden="true">person</span>Owner</h3><p>Sets the goal and approves every job.</p></div>
       <div class="mods">
-        <button class="mod" data-mod="owner"><b>Decisions</b><span class="what">goal · queue and time · approvals · verdict</span><span class="where">in chat</span></button>
+        <button class="mod" data-mod="owner"><b><span class="ico" aria-hidden="true">task_alt</span>Decisions</b><span class="what">goal · budget · approvals · verdict</span><span class="where">in chat</span></button>
       </div>
     </div>
     <div class="link" aria-hidden="true">
-      <div><span class="arr">⟶</span>orders, approvals,<br>to the head chef</div>
-      <div><span class="arr">⟵</span>plans, estimates,<br>reports</div>
+      <div><span class="arr ico">arrow_forward</span>orders,<br>approvals</div>
+      <div><span class="arr ico">arrow_back</span>plans,<br>reports</div>
     </div>
     <div class="zone chef">
-      <div class="zone-head"><div class="who">The agents</div><h3>Chefs</h3><p>A brigade. The head chef runs it and reviews; each station chef makes every scientific choice at its station and writes down why.</p></div>
+      <div class="zone-head"><div class="who">The agents</div><h3><span class="ico" aria-hidden="true">restaurant</span>Chefs</h3><p>Make every scientific choice and write down why.</p></div>
       <div class="brigade">
-        <button class="mod chef-pick head-pick" data-mod="head"><b>Head chef</b></button>
-        <button class="mod chef-pick" data-mod="dft"><b>DFT</b></button>
-        <button class="mod chef-pick" data-mod="md"><b>MD</b></button>
-        <button class="mod chef-pick" data-mod="ml"><b>ML</b></button>
-        <button class="mod chef-pick" data-mod="taster"><b>Taster</b></button>
+        <button class="mod chef-pick head-pick" data-mod="head"><b><span class="ico" aria-hidden="true">supervisor_account</span>Head chef</b></button>
+        <button class="mod chef-pick" data-mod="dft"><b><span class="ico" aria-hidden="true">science</span>DFT</b></button>
+        <button class="mod chef-pick" data-mod="md"><b><span class="ico" aria-hidden="true">cyclone</span>MD</b></button>
+        <button class="mod chef-pick" data-mod="ml"><b><span class="ico" aria-hidden="true">neurology</span>ML</b></button>
+        <button class="mod chef-pick" data-mod="taster"><b><span class="ico" aria-hidden="true">fact_check</span>Taster</b></button>
       </div>
       <div class="shared">shared by every chef</div>
       <div class="mods">
-        <button class="mod" data-mod="knowledge"><b>Knowledge</b><span class="what">house rules, concepts, cluster notes</span><span class="where">docs/</span></button>
-        <button class="mod" data-mod="cookbook"><b>Cookbook</b><span class="what">one recipe per task: plan, decisions, attempts</span><span class="where">.kitchen/tasks · 1 recipe</span></button>
-        <button class="mod" data-mod="experiences"><b>Experiences</b><span class="what">kitchen feedback now; lessons across tasks next</span><span class="where">IMPROVEMENTS.md</span></button>
-        <button class="mod" data-mod="skills"><b>Skills</b><span class="what">check settings, read outputs, review work</span><span class="where">.agents/skills · 12</span></button>
+        <button class="mod" data-mod="knowledge"><b><span class="ico" aria-hidden="true">menu_book</span>Knowledge</b><span class="what">house rules and cluster notes</span><span class="where">docs/</span></button>
+        <button class="mod" data-mod="cookbook"><b><span class="ico" aria-hidden="true">receipt_long</span>Cookbook</b><span class="what">one recipe per task</span><span class="where">.kitchen/tasks</span></button>
+        <button class="mod" data-mod="experiences"><b><span class="ico" aria-hidden="true">lightbulb</span>Experiences</b><span class="what">feedback that improves the kitchen</span><span class="where">IMPROVEMENTS.md</span></button>
+        <button class="mod" data-mod="skills"><b><span class="ico" aria-hidden="true">construction</span>Skills</b><span class="what">how-tos for each code</span><span class="where">.agents/skills · 12</span></button>
       </div>
     </div>
     <div class="link" aria-hidden="true">
-      <div><span class="arr">⟶</span>mk commands</div>
-      <div><span class="arr">⟵</span>files, results,<br>ledger</div>
+      <div><span class="arr ico">arrow_forward</span>mk commands</div>
+      <div><span class="arr ico">arrow_back</span>files,<br>results</div>
     </div>
     <div class="zone kitchen">
-      <div class="zone-head"><div class="who">The mk tool</div><h3>Kitchen</h3><p>Fetches, converts, runs and records. Makes no scientific decisions.</p></div>
+      <div class="zone-head"><div class="who">The mk tool</div><h3><span class="ico" aria-hidden="true">skillet</span>Kitchen</h3><p>Fetches, prepares, runs and records. Decides nothing.</p></div>
       <div class="mods">
-        <button class="mod" data-mod="sources"><b>Sources</b><span class="what">databases and files, fetched with provenance</span><span class="where">web → .kitchen · 16</span></button>
-        <button class="mod" data-mod="prep"><b>Prep tools</b><span class="what">structures to drafts, attempts, output checks</span><span class="where">this laptop</span></button>
-        <button class="mod" data-mod="appliances"><b>Appliances</b><span class="what">VASP, CP2K, LAMMPS on an LSF cluster</span><span class="where">QiMing</span></button>
+        <button class="mod" data-mod="sources"><b><span class="ico" aria-hidden="true">database</span>Sources</b><span class="what">databases, saved with provenance</span><span class="where">web → .kitchen · 16</span></button>
+        <button class="mod" data-mod="prep"><b><span class="ico" aria-hidden="true">tune</span>Prep tools</b><span class="what">structures to input drafts</span><span class="where">this laptop</span></button>
+        <button class="mod" data-mod="appliances"><b><span class="ico" aria-hidden="true">dns</span>Appliances</b><span class="what">VASP, CP2K, LAMMPS, MACE on a cluster</span><span class="where">QiMing</span></button>
       </div>
-      <div class="books"><b>The books:</b> each task's <code>ledger.jsonl</code> records every kitchen action with checksums.</div>
+      <div class="books"><span class="ico" aria-hidden="true">history</span><b>The books:</b> every action is logged with checksums.</div>
     </div>
   </section>
   <section class="mdetail" id="mdetail" aria-live="polite">
@@ -214,41 +225,41 @@
       <span><span class="st down">down</span> provider problem</span>
     </div>
   </section>
-  <p class="rule"><b>The kitchen makes no scientific decisions.</b> <code>mk prepare</code> writes a draft template with <code>&lt;SELECT&gt;</code> placeholders instead of quietly choosing a cutoff. A default hidden in code would be a decision nobody sees.</p>
+  <p class="rule"><b>The kitchen decides nothing.</b> <code>mk prepare</code> leaves <code>&lt;SELECT&gt;</code> placeholders instead of quietly picking a cutoff, because a hidden default is a decision nobody sees.</p>
 
   <h2>The cooking loop</h2>
-  <p class="sub">Every station works today; cooking on QiMing has not run a real job yet.</p>
+  <p class="sub">Every station works today, on a real cluster.</p>
   <div class="loop-wrap">
     <div class="loop">
-      <svg viewBox="0 0 1120 210" role="img" aria-label="Cooking loop: order, fetch, prepare, cook, watch, taste, decide, review; recook goes back from decide to prepare">
+      <svg viewBox="0 0 1120 205" role="img" aria-label="Cooking loop: order, fetch, prepare, cook, watch, taste, decide, review; recook goes back from decide to prepare">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
           <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead recook" d="M0,0 L10,5 L0,10 z"/></marker>
         </defs>
-        <path class="arrow recook" marker-end="url(#ahr)" d="M915,88 C915,34 347,34 347,86"/>
+        <path class="arrow recook" marker-end="url(#ahr)" d="M915,82 C915,32 347,32 347,80"/>
         <text class="center-label" x="631" y="30" text-anchor="middle" style="fill: var(--chef)">recook: a new attempt</text>
-        <g class="station"><rect x="2" y="92" width="122" height="66" rx="12"/><text class="num" x="63" y="111" text-anchor="middle">1</text><text x="63" y="130" text-anchor="middle">Order</text><text class="small" x="63" y="148" text-anchor="middle">mk task new</text></g>
+        <g class="station"><rect x="2" y="86" width="122" height="76" rx="12"/><text class="sym" x="63" y="117" text-anchor="middle">edit_note</text><text x="63" y="137" text-anchor="middle">Order</text><text class="small" x="63" y="153" text-anchor="middle">mk task new</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M126,125 L141,125"/>
-        <g class="station"><rect x="144" y="92" width="122" height="66" rx="12"/><text class="num" x="205" y="111" text-anchor="middle">2</text><text x="205" y="130" text-anchor="middle">Fetch</text><text class="small" x="205" y="148" text-anchor="middle">mk source --save</text></g>
+        <g class="station"><rect x="144" y="86" width="122" height="76" rx="12"/><text class="sym" x="205" y="117" text-anchor="middle">download</text><text x="205" y="137" text-anchor="middle">Fetch</text><text class="small" x="205" y="153" text-anchor="middle">mk source --save</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M268,125 L283,125"/>
-        <g class="station"><rect x="286" y="92" width="122" height="66" rx="12"/><text class="num" x="347" y="111" text-anchor="middle">3</text><text x="347" y="130" text-anchor="middle">Prepare</text><text class="small" x="347" y="148" text-anchor="middle">mk prepare</text></g>
+        <g class="station"><rect x="286" y="86" width="122" height="76" rx="12"/><text class="sym" x="347" y="117" text-anchor="middle">tune</text><text x="347" y="137" text-anchor="middle">Prepare</text><text class="small" x="347" y="153" text-anchor="middle">mk prepare</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M410,125 L425,125"/>
-        <g class="station"><rect x="428" y="92" width="122" height="66" rx="12"/><text class="num" x="489" y="111" text-anchor="middle">4</text><text x="489" y="130" text-anchor="middle">Cook</text><text class="small" x="489" y="148" text-anchor="middle">mk preview, submit</text></g>
+        <g class="station"><rect x="428" y="86" width="122" height="76" rx="12"/><text class="sym" x="489" y="117" text-anchor="middle">local_fire_department</text><text x="489" y="137" text-anchor="middle">Cook</text><text class="small" x="489" y="153" text-anchor="middle">mk preview, submit</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M552,125 L567,125"/>
-        <g class="station"><rect x="570" y="92" width="122" height="66" rx="12"/><text class="num" x="631" y="111" text-anchor="middle">5</text><text x="631" y="130" text-anchor="middle">Watch</text><text class="small" x="631" y="148" text-anchor="middle">mk status, collect</text></g>
+        <g class="station"><rect x="570" y="86" width="122" height="76" rx="12"/><text class="sym" x="631" y="117" text-anchor="middle">visibility</text><text x="631" y="137" text-anchor="middle">Watch</text><text class="small" x="631" y="153" text-anchor="middle">mk status, collect</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M694,125 L709,125"/>
-        <g class="station"><rect x="712" y="92" width="122" height="66" rx="12"/><text class="num" x="773" y="111" text-anchor="middle">6</text><text x="773" y="130" text-anchor="middle">Taste</text><text class="small" x="773" y="148" text-anchor="middle">grep the output</text></g>
+        <g class="station"><rect x="712" y="86" width="122" height="76" rx="12"/><text class="sym" x="773" y="117" text-anchor="middle">search</text><text x="773" y="137" text-anchor="middle">Taste</text><text class="small" x="773" y="153" text-anchor="middle">grep the output</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M836,125 L851,125"/>
-        <g class="station"><rect x="854" y="92" width="122" height="66" rx="12"/><text class="num" x="915" y="111" text-anchor="middle">7</text><text x="915" y="130" text-anchor="middle">Decide</text><text class="small" x="915" y="148" text-anchor="middle">done, or recook?</text></g>
+        <g class="station"><rect x="854" y="86" width="122" height="76" rx="12"/><text class="sym" x="915" y="117" text-anchor="middle">alt_route</text><text x="915" y="137" text-anchor="middle">Decide</text><text class="small" x="915" y="153" text-anchor="middle">done, or recook?</text></g>
         <path class="arrow" marker-end="url(#ah)" d="M978,125 L993,125"/>
-        <g class="station"><rect x="996" y="92" width="122" height="66" rx="12"/><text class="num" x="1057" y="111" text-anchor="middle">8</text><text x="1057" y="130" text-anchor="middle">Review</text><text class="small" x="1057" y="148" text-anchor="middle">mk task show</text></g>
-        <text class="center-title" x="560" y="194" text-anchor="middle">One task = one recipe · every step goes in the ledger</text>
+        <g class="station"><rect x="996" y="86" width="122" height="76" rx="12"/><text class="sym" x="1057" y="117" text-anchor="middle">rate_review</text><text x="1057" y="137" text-anchor="middle">Review</text><text class="small" x="1057" y="153" text-anchor="middle">mk task show</text></g>
+        <text class="center-title" x="560" y="194" text-anchor="middle">One task, one recipe · every step goes in the ledger</text>
       </svg>
     </div>
   </div>
 
   <h2>How it compares</h2>
-  <p class="sub">Other agent systems for materials simulation, grouped by which part of the kitchen they overlap. Found by searching repositories and paper abstracts on 2026-12-06; none was installed or run.</p>
+  <p class="sub">Other agent systems for materials simulation, grouped by the part of the kitchen they overlap. Found by search on 2026-12-06; none was run.</p>
   <div class="cmp">
     <div class="cmp-card">
       <div class="cmp-head"><h3>Skill packs</h3><span class="chip chef">≈ Chef · Skills</span></div>
@@ -297,33 +308,33 @@
     </div>
   </div>
   <div class="takeaways">
-    <div class="tk same"><b>Closest to MK</b>AICC splits skills into procedures and per-code tools, and AtomisticSkills pairs about 120 skills with MCP tools and agent rules. Both match MK's skills and kitchen. MK's peer-review skill comes from AtomisticSkills.</div>
-    <div class="tk diff"><b>Where MK differs</b>None of them clearly has an owner who decides each job, a cookbook of task records with decisions and a ledger, or the rule that preparing inputs never authorizes running them.</div>
-    <div class="tk borrow"><b>Worth borrowing</b>Convergence testing, error recovery and HPC safety checks from DREAMS, AutoDFT and VASPilot, for the Cook and Watch stations.</div>
+    <div class="tk same"><b>Closest to MK</b>AICC and AtomisticSkills: skill packs with tools, like MK's skills and kitchen.</div>
+    <div class="tk diff"><b>Where MK differs</b>An owner approves each job, every task keeps its decisions and a ledger, and preparing never means running.</div>
+    <div class="tk borrow"><b>Worth borrowing</b>Convergence tests, error recovery and HPC safety checks from DREAMS, AutoDFT and VASPilot.</div>
   </div>
 
 
   <h3 class="dir-title">Where MK is heading</h3>
-  <p class="sub">Three directions, set against what others do and what MK has today. None of the next steps is built yet.</p>
+  <p class="sub">Three directions. None of the next steps is built yet.</p>
   <div class="dirs">
     <div class="dir-row dir-head"><span></span><span>Others</span><span>MK today</span><span>MK next</span></div>
     <div class="dir-row">
       <div class="dir-name"><b>Batching work</b><small>many structures or settings in one order</small></div>
       <div class="cell"><b>AutoDFT</b> runs about 30 property workflows; <b>DREAMS</b> has an HPC agent that handles convergence tests.</div>
-      <div class="cell now"><span class="st info">one at a time</span>One attempt is one job, and the owner approves each one after a preview.</div>
-      <div class="cell next"><span class="st wait">to design</span>A batch of attempts (a convergence scan, a set of structures) shown with its total core-hours and approved as one, each job still in the ledger.</div>
+      <div class="cell now"><span class="st info">one at a time</span>One attempt, one job, one approval.</div>
+      <div class="cell next"><span class="st wait">to design</span>A batch (a convergence scan, a set of structures) approved as one, with its total cost.</div>
     </div>
     <div class="dir-row">
       <div class="dir-name"><b>Multiple agents</b><small>a brigade, not one chef</small></div>
       <div class="cell"><b>DREAMS</b>: planner + DFT + HPC agents. <b>AutoDFT</b>: seven agents. <b>VASPilot</b>: agents sharing MCP tools.</div>
-      <div class="cell now"><span class="st info">a brigade</span>A head chef takes the owner's orders, hands tasks to DFT, MD and ML chefs as subagents, and reviews every result; a taster gives a fresh review. Each task has one chef.</div>
-      <div class="cell next"><span class="st wait">to try</span>The head chef running a whole chain (DFT data → ML fit → MD run), with station chefs working in parallel.</div>
+      <div class="cell now"><span class="st ok">a brigade</span>A head chef hands tasks to DFT, MD and ML chefs and reviews every result.</div>
+      <div class="cell next"><span class="st wait">to try</span>Whole chains (DFT → ML fit → MD), with chefs working in parallel.</div>
     </div>
     <div class="dir-row">
       <div class="dir-name"><b>Self-improving</b><small>each order makes the next one better</small></div>
       <div class="cell"><b>AutoDFT</b> has a reflection agent that reviews its own runs.</div>
-      <div class="cell now"><span class="st ok">kitchen only</span>Kitchen feedback in every report feeds <code>IMPROVEMENTS.md</code>; fixes land as reviewed PRs with an Eval line.</div>
-      <div class="cell next"><span class="st wait">open item</span>Lessons across tasks, each citing its task and reviewed before it joins Knowledge or Skills; an eval runner that replays the Eval lines.</div>
+      <div class="cell now"><span class="st ok">kitchen only</span>Every report's feedback becomes a reviewed fix.</div>
+      <div class="cell next"><span class="st wait">open item</span>Reviewed lessons that carry across tasks, and an eval runner.</div>
     </div>
   </div>
 
@@ -334,7 +345,7 @@
   const MODULES = {
     owner: {
       who: "Owner", role: "owner", title: "Decisions",
-      summary: "The owner talks to each chef directly, in its own session: says what to cook, decides what each job may spend, and judges the dish.",
+      summary: "The owner talks to the head chef: says what to cook, decides what each job may spend, and judges the dish.",
       lives: ["in chat"],
       groups: [
         { h: "The owner decides", items: [
@@ -375,22 +386,24 @@
           ["LAMMPS 2022.6", "lmp_mpi on QiMing", "ready", "ok"],
           ["GPUMD", "inputs can be prepared; not installed on QiMing", "prepare only", "wait"]] },
         { h: "Preloaded skills", items: [
+          ["lammps-log", "tasting a LAMMPS run", "skill", "ok"],
           ["general-property-units", "comparing numbers", "skill", "ok"]] },
         { h: "Gaps", items: [
-          ["LAMMPS and GPUMD output", "no tasting skill yet", "open item", "wait"]] }
+          ["GPUMD output", "no tasting skill yet", "open item", "wait"]] }
       ],
       cmd: "Runs as the head chef's subagent <code>md-chef</code>. Submits and cancels its own jobs, each after the owner approves."
     },
     ml: {
       who: "Chef", role: "chef", title: "ML chef",
-      summary: "Chooses, checks and fits machine-learning potentials, and hands validated ones to the MD chef. Plans only until a runtime exists on the cluster.",
+      summary: "Chooses, checks and fits machine-learning potentials, and hands validated ones to the MD chef.",
       lives: ["subagent ml-chef", ".agents/agents/ml-chef.md"],
       groups: [
         { h: "Station", items: [
-          ["MACE, CHGNet, SevenNet", "browse releases with mk models", "plan only", "info"],
+          ["MACE runtime", "CPU, on QiMing, with the MACE-MP-0b3 checkpoint", "ready", "ok"],
           ["NEP", "reads a model's header with mk inspect-nep", "ready", "ok"],
-          ["PyTorch runtime", "under runtimes/ on QiMing; needs owner approval", "not set up", "wait"]] },
+          ["CHGNet, SevenNet", "browse releases with mk models", "plan only", "info"]] },
         { h: "Preloaded skills", items: [
+          ["ase-log", "tasting an MLIP run", "skill", "ok"],
           ["general-property-units", "energies, forces and stresses", "skill", "ok"]] },
         { h: "Gaps", items: [
           ["Training and validation", "no skill yet", "open item", "wait"]] }
@@ -424,7 +437,7 @@
         { h: "Preloaded skills", items: [
           ["taster-review", "the review itself, from scope to review.md", "skill", "ok"],
           ["general-property-units", "numbers", "skill", "ok"],
-          ["vasp-outcar", "checking claims about a VASP run", "skill", "ok"]] }
+          ["vasp-outcar, lammps-log, ase-log", "checking claims about a run", "skill", "ok"]] }
       ],
       cmd: "Runs as a subagent <code>taster</code>, started by the head chef or the owner for one named task."
     },
@@ -451,6 +464,9 @@
       lives: [".kitchen/tasks · this laptop"],
       groups: [
         { h: "Recipes", items: [
+          ["si-lattice-pbe", "Si lattice constant with VASP: a = 5.469 Å, converged", "done", "ok"],
+          ["si-mlip-check", "MACE against that result: +0.04 %", "done", "ok"],
+          ["cu-eam-md", "Cu with LAMMPS EAM at 300 K", "done", "ok"],
           ["batio3-tetragonal-relax", "VASP relaxation of P4mm BaTiO₃; inputs ready", "not run yet", "info"]] },
         { h: "In every recipe", items: [
           ["plan.md", "acceptance criteria, with numbers, before preparing", "chef", "ok"],
@@ -478,18 +494,22 @@
     },
     skills: {
       who: "Every chef", role: "chef", title: "Skills",
-      summary: "Know-how written as instructions, not code. The chef loads one when the job calls for it.",
+      summary: "Know-how written as instructions, not code: 12 skills. The chef loads one when the job calls for it.",
       lives: [".agents/skills · this laptop"],
       groups: [
-        { h: "Procedures", items: [
-          ["vasp-relaxation", "ISIF, optimizer, stopping criteria, Pulay stress, acceptance", "skill", "ok"]] },
+        { h: "Planning", items: [
+          ["vasp-relaxation, vasp-static, vasp-bands", "VASP settings and acceptance criteria", "3 skills", "ok"],
+          ["equation-of-state", "E(V) scans and fits, with a fitting script", "skill", "ok"],
+          ["mlip-choice", "picking a pretrained ML potential and checking it", "skill", "ok"],
+          ["structure-check", "a structure before any engine uses it", "skill", "ok"]] },
         { h: "Tasting", items: [
-          ["vasp-outcar", "grep, tail and awk for an OUTCAR; tested on a real one", "skill", "ok"],
+          ["vasp-outcar, vasp-errors", "reading a VASP run, and what to change when it fails", "2 skills", "ok"],
+          ["lammps-log, ase-log", "reading LAMMPS and MLIP runs", "2 skills", "ok"],
           ["general-property-units", "energy, force, stress and pressure units", "skill", "ok"]] },
         { h: "Reviewing", items: [
-          ["taster-review", "a task's record, plan, inputs and results; only when the owner asks", "skill", "ok"]] },
+          ["taster-review", "a task's record, plan, inputs and results", "skill", "ok"]] },
         { h: "Missing", items: [
-          ["CP2K, LAMMPS, GPUMD outputs", "how to taste the other engines", "open item", "wait"]] }
+          ["CP2K, GPUMD outputs", "how to taste these engines", "open item", "wait"]] }
       ],
       cmd: "Skills are read, not run. They point to commands such as <code>grep -n \"aborting loop\" OUTCAR</code>."
     },
@@ -549,7 +569,7 @@
     appliances: {
       who: "Kitchen", role: "kitchen", title: "Appliances",
       summary: "Where the cooking happens: engines on the CCSE QiMing cluster, reached over SSH, and the commands that send work there and bring results back. This laptop never runs a calculation.",
-      lives: ["QiMing · /work/phy-qiurh/mk"],
+      lives: ["QiMing · $MATERIALS_REMOTE_ROOT"],
       groups: [
         { h: "Engines", items: [
           ["VASP 6.3.0", "AMD build; E5 build for v3-64", "on QiMing", "ok"],
@@ -557,15 +577,15 @@
           ["LAMMPS 2022.6", "lmp_mpi", "on QiMing", "ok"],
           ["GPUMD", "GPU MD with NEP", "not on QiMing", "wait"]] },
         { h: "Machine-learning potentials", items: [
-          ["MACE, CHGNet, SevenNet", "pick a release; no download or inference yet", "plan only", "info"],
-          ["PyTorch runtime", "isolated environment under runtimes/", "not set up", "wait"]] },
+          ["MACE runtime", "CPU, with the MACE-MP-0b3 checkpoint", "on QiMing", "ok"],
+          ["CHGNet, SevenNet", "pick a release; no runtime yet", "plan only", "info"]] },
         { h: "On the cluster", items: [
           ["QiMing (LSF)", "VPN, strict host keys; the owner opens the connection", "connected", "ok"],
           ["library/potcars/", "licensed POTCARs; stay on the cluster", "332", "ok"],
-          ["runs/TASK/attempt-N", "one folder per submitted attempt", "empty", "info"]] },
+          ["runs/TASK/attempt-N", "one folder per submitted attempt", "in use", "ok"]] },
         { h: "Cooking commands", items: [
           ["mk queues, mk preview", "free capacity, and what a job script asks for", "checked live", "ok"],
-          ["mk submit, status, collect, cancel", "send, watch, bring back, stop", "built, not yet run", "info"]] }
+          ["mk submit, status, collect, cancel", "send, watch, bring back, stop", "working", "ok"]] }
       ],
       cmd: "<code>mk queues</code> · <code>mk preview ID job.lsf</code> · <code>mk submit ID job.lsf --potcar-set potpaw_PBE</code> · <code>mk status ID</code> · <code>mk collect ID FILE…</code>"
     }

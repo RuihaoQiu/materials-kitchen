@@ -1,16 +1,14 @@
 # QiMing v2.0 (SUSTech CCSE)
 
-What the agent found on the owner's first cluster, checked read-only on 2026-12-06. Recheck anything a task depends on, since modules, queues and limits change. No secrets belong here.
+What the agent found on the owner's first cluster, checked read-only on 2026-12-06. Recheck anything a task depends on, since modules, queues and limits change. No secrets belong here. Addresses, account names and paths specific to the owner are in `qiming.local.md` next to this file, which Git ignores; read it too if it exists.
 
 Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands run on the login node.
 
 ## Reaching it
 
-- Login nodes are `172.18.6.10`–`12`, port `18188`, on SUSTech's internal network. The owner's SSH alias is `qiming` (`172.18.6.10`), and `.env` has `MATERIALS_COMPUTE_SSH=qiming`.
-- Off campus, the route is the **EasyConnect** VPN. While it is on:
-  - disconnect aTrust, another organization's VPN, which routes all of `172.0.0.0/9` into its own tunnel;
-  - turn off FlClash's TUN mode, which blocks EasyConnect's own server.
-- Check the route with `route -n get 172.18.6.10`. It is working when the interface is a `utun` tunnel, not `en0`.
+- The login nodes are on SUSTech's internal network. Their address and port are in the owner's SSH config under the alias `qiming`, and `.env` has `MATERIALS_COMPUTE_SSH=qiming`.
+- Off campus, the route is the **EasyConnect** VPN. Other VPNs or proxy tunnels on the same machine can capture the route; the owner's known conflicts are in `qiming.local.md`.
+- Check the route with `route -n get $(ssh -G qiming | awk '/^hostname /{print $2}')`. It is working when the interface is a `utun` tunnel, not `en0`.
 - **Login:** the server offers only `password` and `gssapi`, not `publickey`. The owner's key is in `authorized_keys`, but it is unused until CCSE enables key login.
 - **Sessions:** the owner opens a shared connection with `ssh -fN qiming` (`ControlPersist 12h`). Check it with `ssh -O check qiming`. If it is closed, ask the owner to open it. Never ask for, type or store the password.
 - The server's SSH is older and prints a "post-quantum key exchange" warning; it is harmless.
@@ -19,7 +17,7 @@ Source: CCSE's *Quick Start for Supercomputers (Version 2024.0)*, and commands r
 ## Scheduler
 
 - **LSF:** IBM Spectrum LSF 10.1 (`bsub < job.lsf`, `bjobs`, `bkill`, `bqueues`). `.env` has `MATERIALS_SCHEDULER=lsf`.
-- `bqueues -u phy-qiurh` lists the queues the owner may use. Queue load changes by the hour: on 2026-12-06, `38` had about 900 jobs waiting while `52` and `9654` had almost none.
+- `bqueues -u $USER` (on the cluster) lists the queues the owner may use. Queue load changes by the hour: on 2026-12-06, `38` had about 900 jobs waiting while `52` and `9654` had almost none.
 - **Run limits:** most queues allow 336 h; `v3-64` showed 1440 h in `mk queues` on 2026-12-06. Check a queue with `bqueues -l QUEUE | grep RUNLIMIT -A1`.
 - **CPU labels:** LSF reports host model `Intel_E5` even for the EPYC 9654 node (found by md-chef, 2026-12-06), so the label doesn't tell you the CPU.
 - **Fees** differ by queue: <https://hpc.sustech.edu.cn/business/chargingstandard.html>. The owner chooses the queue and the budget.
@@ -83,7 +81,7 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 
 ## Models
 
-| Checkpoint | Path under `/work/phy-qiurh/mk/models/` | Notes |
+| Checkpoint | Path under `$MATERIALS_REMOTE_ROOT/models/` | Notes |
 | --- | --- | --- |
 | MACE-MP-0b3 medium | `mace/mace-mp-0b3-medium/mace_mp_0b3/mace-mp-0b3-medium.model` | Downloaded on 2026-12-06 from the `mace_mp_0b3` GitHub release (MIT). The size matches the release metadata. Upstream gives no checksum; ours is in `SHA256SUMS`, with the details in `manifest.json`. Read-only. Runs with the MACE runtime above. Not yet loaded or run |
 - Ask the owner before installing anything.
@@ -91,7 +89,7 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 
 ## POTCARs
 
-- **Location:** the group's PBE library is copied to `/work/phy-qiurh/mk/library/potcars/potpaw_PBE` (334 folders, 332 with a POTCAR). The source is `/work/phy-huangj/app/VASP_pseudopotentials/PAW_PBE`, in the same group, `phy-zhangwq`.
+- **Location:** the research group's PBE library is copied to `$MATERIALS_REMOTE_ROOT/library/potcars/potpaw_PBE` (334 folders, 332 with a POTCAR), from a copy held by a colleague in the same group.
 - The only other POTCARs are the testsuite copies inside the VASP builds; they are not a library.
 - **Which release:** not established. For example, `Ti_sv` is `PAW_PBE Ti_sv 26Sep2005` and `Si` is `PAW_PBE Si 05Jan2001`. Quote the TITEL lines in `decisions.md`; `mk submit` records them.
 - `mk source-report` and `mk check --online` count them over SSH (`vasp-potcar`), by name only.
@@ -100,8 +98,8 @@ Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`, and after the owner appro
 
 | Path | Use |
 | --- | --- |
-| `/work/phy-qiurh/mk` | MK's remote root (`MATERIALS_REMOTE_ROOT`): `library/`, `models/`, `runtimes/` and `runs/`. Runs stay here, not in scratch (owner's choice, 2026-12-06) |
-| `/work/phy-qiurh` | Home. In the group quota (`phy-zhangwq`, about 24 of 27 TB used on 2026-12-06). Check with `mmlsquota -g phy-zhangwq --block-size auto` |
-| `/scratch` | For running jobs. Files are deleted after 8 days. `/scratch/phy-qiurh` doesn't exist yet. MK doesn't use it |
+| `$MATERIALS_REMOTE_ROOT` (under your home) | MK's remote root (`MATERIALS_REMOTE_ROOT`): `library/`, `models/`, `runtimes/` and `runs/`. Runs stay here, not in scratch (owner's choice, 2026-12-06) |
+| Home (`/work/<user>`) | In the research group's shared quota (about 24 of 27 TB used on 2026-12-06). Check with `mmlsquota -g <group> --block-size auto` |
+| `/scratch` | For running jobs. Files are deleted after 8 days. No personal scratch folder exists yet. MK doesn't use it |
 
 Don't run calculations on the login node.
