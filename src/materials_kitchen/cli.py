@@ -59,8 +59,7 @@ def handle_scheduler(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def handle_submit(args: argparse.Namespace) -> dict[str, Any]:
-    root, task, attempt = _task_context(args)
-    return cooking.submit(root, task, attempt, args.script, args.potcar_set)
+    return cooking.submit(*_script_context(args), args.potcar_set)
 
 
 def handle_queues(args: argparse.Namespace) -> dict[str, Any]:
@@ -68,7 +67,7 @@ def handle_queues(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def handle_preview(args: argparse.Namespace) -> dict[str, Any]:
-    return cooking.preview(*_task_context(args), args.script)
+    return cooking.preview(*_script_context(args))
 
 
 def handle_status(args: argparse.Namespace) -> dict[str, Any]:
@@ -138,8 +137,9 @@ def handle_attempt_add(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_attempt_record(args: argparse.Namespace) -> dict[str, Any]:
     root = storage.ensure_layout()
-    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
-    files = tasks.file_records(root, tasks.task_files(root, args.task, args.paths))
+    paths = tasks.task_files(root, args.task, args.paths)
+    attempt = tasks.attempt_for(root, args.task, args.attempt, paths)
+    files = tasks.file_records(root, paths)
     tasks.record(root, args.task, attempt, "record", outputs=files)
     return {"task": args.task, "attempt": attempt, "recorded": files}
 
@@ -225,6 +225,13 @@ def _record_inspection(
         tasks.record(
             root, task_id, attempt, action, inputs=inputs, arguments=arguments, result=result
         )
+
+
+def _script_context(args: argparse.Namespace) -> tuple[Path, str, int, Path]:
+    """Find the job script inside the task; its attempt is the one asked for or its path names."""
+    root = storage.ensure_layout()
+    script = tasks.task_paths(root, args.task, [args.script])[0]
+    return root, args.task, tasks.attempt_for(root, args.task, args.attempt, [script]), script
 
 
 def _task_context(args: argparse.Namespace) -> tuple[Path, str, int] | None:

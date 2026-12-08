@@ -12,7 +12,7 @@ uv run mk source mp --param formula=SiO2 --param _limit=5 --save --task sio2-pol
 uv run mk prepare vasp BUNDLE --record mp-7000 --task sio2-polymorphs  # into attempts/1/inputs/vasp
 uv run mk prepare vasp my-cell.cif --derived-from BUNDLE --task sio2-polymorphs  # a cell you changed
 uv run mk attempt add sio2-polymorphs BUNDLE lammps/SiO2.tersoff  # a saved file, such as a potential
-uv run mk attempt record sio2-polymorphs .kitchen/tasks/sio2-polymorphs/attempts/1/inputs  # files you wrote
+uv run mk attempt record sio2-polymorphs attempts/1/inputs  # files you wrote; paths are inside the task
 uv run mk attempt new sio2-polymorphs --change "ENCUT 520" --reason "forces not converged"
 uv run mk attempt new sio2-polymorphs --change "POSCAR = attempt-2 CONTCAR" --reason "restart" \
   --from 2 --use vasp/POSCAR=vasp/CONTCAR
@@ -20,7 +20,7 @@ uv run mk attempt compare sio2-polymorphs 2 3
 uv run mk task show sio2-polymorphs
 ```
 
-Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Give `prepare` a saved bundle's folder and it reads the structure from it exactly as the source returned it: `--record` picks one material from a Materials Project response, by its legacy ID (`mp-149`) or the AlphaID form MP now returns (`mp-aaaaaaft`, the same number in base 26), and `--format` names the ASE format of a saved structure file (`cif`, for example). When you changed the structure yourself first (a supercell, a conventional cell), give your file and name the bundle with `--derived-from`. `mk attempt add` copies any other saved file into the inputs. Each way, the ledger links the input back to its source record, and MK refuses a bundle whose artifact no longer matches its provenance. A new attempt starts from a copy of its parent's inputs, each copy logged against the file it came from; `--use INPUT=OUTPUT` then puts one of the parent's collected outputs in place, and `--empty` starts with nothing. `mk attempt correct` fixes an attempt's change or reason and keeps the earlier text. `mk attempt compare` lists the input files that differ, with their changed lines, and the outputs that differ by checksum. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
+Each ledger line records the action, its attempt, safe arguments and the SHA-256 of every input and output file. Give `prepare` a saved bundle's folder and it reads the structure from it exactly as the source returned it: `--record` picks one material from a Materials Project response, by its legacy ID (`mp-149`) or the AlphaID form MP now returns (`mp-aaaaaaft`, the same number in base 26), and `--format` names the ASE format of a saved structure file (`cif`, for example). When you changed the structure yourself first (a supercell, a conventional cell), give your file and name the bundle with `--derived-from`. `mk attempt add` copies any other saved file into the inputs. Each way, the ledger links the input back to its source record, and MK refuses a bundle whose artifact no longer matches its provenance. A new attempt starts from a copy of its parent's inputs, each copy logged against the file it came from; `--use INPUT=OUTPUT` then puts one of the parent's collected outputs in place, and `--empty` starts with nothing. `mk attempt correct` fixes an attempt's change or reason and keeps the earlier text. `mk attempt compare` lists the input files that differ, with their changed lines, and the outputs that differ by checksum. `mk attempt record`, `mk preview` and `mk submit` take paths from the task's folder (`attempts/1/inputs/vasp/job.lsf`) as well as from where you are, and act on the attempt the path is in unless `--attempt` names another. Secrets in query strings and secret-looking parameters are never written. See [concepts](CONCEPTS.md#the-recipe-tasks-attempts-and-the-ledger).
 
 ## Retrieve data
 
@@ -70,8 +70,8 @@ Scaffolds need scientific settings and compatible libraries before use. `inspect
 
 ```sh
 uv run mk queues                                             # free capacity per LSF queue
-uv run mk preview si-lattice-pbe .kitchen/tasks/si-lattice-pbe/attempts/1/inputs/vasp/job.lsf
-uv run mk submit si-lattice-pbe .kitchen/tasks/si-lattice-pbe/attempts/1/inputs/vasp/job.lsf --potcar-set potpaw_PBE
+uv run mk preview si-lattice-pbe attempts/1/inputs/vasp/job.lsf
+uv run mk submit si-lattice-pbe attempts/1/inputs/vasp/job.lsf --potcar-set potpaw_PBE
 uv run mk status si-lattice-pbe
 uv run mk collect si-lattice-pbe vasp/OUTCAR vasp/OSZICAR vasp/4477901.out   # .out: LSF's job report
 uv run mk attempt outcome si-lattice-pbe passed --note "criteria 1-7 met; a = 5.4687 A"
@@ -93,13 +93,13 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk attempt correct TASK [--attempt N] [--change TEXT] [--reason TEXT]` | Fix an attempt's change or reason; the earlier text is kept |
 | `mk attempt compare TASK A B` | Input files that differ, with changed lines, and outputs that differ |
 | `mk attempt add TASK BUNDLE NAME [--attempt N]` | Copy a saved bundle's file into the attempt's inputs as NAME (never over an existing file), linked to the bundle in the ledger |
-| `mk attempt record TASK PATH... [--attempt N]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums |
+| `mk attempt record TASK PATH... [--attempt N]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums, against the attempt their path is in (else the latest) |
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the cluster |
 | `mk scheduler [--job-id ID]` | Read-only Slurm partition or LSF queue list, or one job's status |
 | `mk queues` | Free nodes and cores, waiting jobs and run limit of every LSF queue open to the account |
-| `mk preview TASK SCRIPT` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity, with warnings; changes nothing |
+| `mk preview TASK SCRIPT [--attempt N]` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity, with warnings; changes nothing |
 | `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. LSF only; needs the owner's approval |
 | `mk status TASK` / `mk cancel TASK` | Scheduler state of the attempt's job / kill it (cancel needs the owner's approval) |
 | `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums; an LSF job report among them records the job's actual use |
