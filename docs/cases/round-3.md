@@ -69,5 +69,5 @@ All five orders were delivered and reviewed by the head chef (each task's `revie
 What followed:
 
 - Kitchen fixes in PR #47: `mk status --wait`, `sha256sum` in `mk remote-read`, the origin of a reused file, core-hours used in `mk preview`, legacy MP IDs, collect patterns, `attempt record --from-task`.
-- Skill and house-rule notes in the PR that adds this file. The rest went under Open in `docs/IMPROVEMENTS.md`.
+- Skill and house-rule notes in PR #48. The rest went under Open in `docs/IMPROVEMENTS.md`.
 - Most of the round's wall time was the chefs' own step-by-step work (reading, writing, checking), not compute: the jobs themselves ran for minutes.
