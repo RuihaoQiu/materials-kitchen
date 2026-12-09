@@ -12,6 +12,12 @@ ID_PARAMETER = "material_ids"
 ALPHA_ID_BASE = 26
 
 
+def legacy_id(material_id: str) -> str | None:
+    """The legacy form of an MP material ID (mp-aaaaadtm is mp-2534), or None if it has none."""
+    key = material_key(material_id)
+    return f"{key[0]}-{key[1]}" if isinstance(key, tuple) else None
+
+
 def material_key(material_id: str) -> tuple[str, int] | str:
     """Return one key for both forms of an MP material ID, legacy (mp-30) and AlphaID."""
     prefix, _, body = material_id.rpartition("-")
@@ -60,8 +66,12 @@ class MaterialsProject(JsonSource):
         requested = [value for value in params.get(ID_PARAMETER, "").split(",") if value]
         returned_keys = {material_key(str(value)) for value in returned}
         missing = [value for value in requested if material_key(value) not in returned_keys]
-        return {"returned_ids": returned} | (
-            {"requested_ids_not_returned": missing} if missing else {}
+        legacy = {str(value): legacy_id(str(value)) for value in returned}
+        legacy = {value: old for value, old in legacy.items() if old and old != value}
+        return (
+            {"returned_ids": returned}
+            | ({"legacy_ids": legacy} if legacy else {})
+            | ({"requested_ids_not_returned": missing} if missing else {})
         )
 
     def check_records(self, data: Any) -> None:

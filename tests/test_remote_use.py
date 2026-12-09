@@ -126,3 +126,14 @@ def test_a_parent_job_the_scheduler_has_forgotten_counts_as_ended(child) -> None
     assert (
         tasks.ledger_entries(child, TASK)[-1]["result"]["remote_inputs"][0]["sha256"] == CHGCAR_SHA
     )
+
+
+def test_a_reused_file_that_was_itself_reused_keeps_its_origin(child) -> None:
+    submit_child(child)
+    attempts.recook(child, TASK, change="more bands", reason="fixture", remote_uses=(USE,))
+    job_script(tasks.attempt_folder(child, TASK, 3) / "inputs" / "vasp")
+    script = tasks.attempt_folder(child, TASK, 3) / "inputs" / "vasp" / "job.lsf"
+    with patch.object(compute.subprocess, "run", side_effect=FinishedCluster()):
+        cooking.submit(child, TASK, 3, script, potcar_set="potpaw_PBE")
+    used = tasks.ledger_entries(child, TASK)[-1]["result"]["remote_inputs"][0]
+    assert (used["from_attempt"], used["origin_attempt"]) == (2, 1)

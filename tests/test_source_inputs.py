@@ -212,6 +212,12 @@ def test_mp_bundle_counts_an_alpha_id_as_the_legacy_id_requested(root: Path, cap
     assert "requested_ids_not_returned" not in record
 
 
+def test_mp_bundle_gives_the_legacy_form_of_each_alpha_id(root: Path, capsys) -> None:
+    bundle = save_mp(capsys, mp_response(("mp-aaaaadtm", SILICON)), "material_ids=mp-2534")
+    record = storage.verified_bundle(Path(bundle["bundle"]))
+    assert record["legacy_ids"] == {"mp-aaaaadtm": "mp-2534"}
+
+
 def test_prepare_takes_the_output_folder_after_the_options(
     root: Path, capsys, tmp_path_factory
 ) -> None:

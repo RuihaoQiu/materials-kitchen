@@ -10,6 +10,7 @@ import json
 import re
 import shlex
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,7 @@ RELATIVE_PATH = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_+-][A-
 WALL_TIME = re.compile(r"(?:([0-9]+):)?([0-9]+)")
 REQUIRED_OPTIONS = ("-q", "-n", "-W")
 # Programs that only read; a read runs one of them, unpiped, inside the attempt's run folder.
-READ_PROGRAMS = ("grep", "tail", "head", "wc", "ls")
+READ_PROGRAMS = ("grep", "tail", "head", "wc", "ls", "sha256sum")
 # An absolute or home path, also after an option (-f/etc/x, --file=/etc/x), or a .. segment.
 OUTSIDE_RUN = re.compile(r"^(?:-[A-Za-z]*)?[/~]|=[/~]|(?:^|/)\.\.(?:/|$)")
 POTCAR_SPEC = "POTCAR.spec"
@@ -30,6 +31,13 @@ UNFINISHED_JOB = ("PEND", "RUN", "PSUSP", "USUSP", "SSUSP")
 CACHE_FOLDERS = ("__pycache__",)
 CACHE_FILES = (".DS_Store", "*.pyc")
 MINUTES_PER_HOUR = 60
+SECONDS_PER_MINUTE = 60
+# How often `mk status --wait` asks the scheduler again.
+WAIT_POLL_SECONDS = 30
+# A collect pattern: a plain relative path whose parts may hold * (expanded in the run folder).
+COLLECT_PATTERN = re.compile(
+    r"[A-Za-z0-9_*+-][A-Za-z0-9_.*+-]*(?:/[A-Za-z0-9_*+-][A-Za-z0-9_.*+-]*)*"
+)
 SECONDS_PER_HOUR = 3600
 # LSF ends each job report (the -o file) with a resource usage summary; MK keeps these lines.
 LSF_SUMMARY = "Resource usage summary:"
@@ -86,9 +94,29 @@ def submit(
     return {"task": task_id, "attempt": attempt} | request | result
 
 
-def status(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
+def status(
+    root: Path, task_id: str, attempt: int, wait_minutes: int | None = None
+) -> dict[str, Any]:
+    """The scheduler's view of the attempt's job; with a wait, ask again until the job ends."""
     job_id = _job_id(root, task_id, attempt)
-    return {"job_id": job_id} | compute.scheduler_check(job_id)
+    checked = _job_state(job_id)
+    if wait_minutes is None:
+        return checked
+    for _ in range(wait_minutes * SECONDS_PER_MINUTE // WAIT_POLL_SECONDS):
+        if checked["state"] not in UNFINISHED_JOB:
+            break
+        time.sleep(WAIT_POLL_SECONDS)
+        checked = _job_state(job_id)
+    return checked | {"ended": checked["state"] not in UNFINISHED_JOB}
+
+
+def _job_state(job_id: str) -> dict[str, Any]:
+    """The scheduler's answer, with the state pulled out of its "id|STATE|time" row."""
+    checked = compute.scheduler_check(job_id)
+    if checked.get("status") == "failed":
+        raise ValueError(f"could not read the state of job {job_id}: {checked.get('reason')}")
+    rows = checked.get("rows") or []
+    return {"job_id": job_id, "state": rows[0].split("|")[1] if rows else None} | checked
 
 
 def cancel(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
@@ -104,9 +132,10 @@ def collect(root: Path, task_id: str, attempt: int, names: list[str]) -> dict[st
     """Copy the named files from the attempt's run folder into its outputs folder."""
     _job_id(root, task_id, attempt)
     for name in names:
-        if not RELATIVE_PATH.fullmatch(name):
+        if not COLLECT_PATTERN.fullmatch(name) or ".." in name.split("/"):
             raise ValueError(f"{name!r} must be a plain path inside the run folder")
     host, run_dir = cluster_host(), run_folder(task_id, attempt)
+    names = [found for name in names for found in _expand(host, run_dir, name)]
     outputs = tasks.attempt_folder(root, task_id, attempt) / "outputs"
     collected = []
     for name in names:
@@ -151,6 +180,17 @@ def _check_read(command: list[str]) -> None:
             raise ValueError(f"{argument!r} leaves the run folder; use a path inside it")
         if argument.rsplit("/", 1)[-1] == "POTCAR":
             raise ValueError("POTCARs are licensed; their TITEL lines are in the submit entry")
+
+
+def _expand(host: str, run_dir: str, name: str) -> list[str]:
+    """A name as it is, or the run folder's files matching a pattern such as eos-*/OUTCAR."""
+    if "*" not in name:
+        return [name]
+    found = compute.remote_run(host, f"cd {run_dir} && ls -d {name}").split()
+    for path in found:
+        if not RELATIVE_PATH.fullmatch(path):
+            raise ValueError(f"{path!r} matched {name!r} but is not a plain path")
+    return found
 
 
 def _record_usage(root: Path, task_id: str, attempt: int, path: Path) -> dict[str, Any] | None:
@@ -247,7 +287,12 @@ def preview(root: Path, task_id: str, attempt: int, script: Path) -> dict[str, A
         warnings.append(f"wall time is over the queue's run limit of {row['run_limit_hours']} h")
     elif request["cores"] > row["free_cores"]:
         warnings.append("fewer cores are free than requested now, so the job will wait")
-    return request | {"queue_now": row, "warnings": warnings}
+    used = sum(
+        entry["result"]["core_hours_used"]
+        for entry in tasks.ledger_entries(root, task_id)
+        if entry["action"] == "usage"
+    )
+    return request | {"queue_now": row, "warnings": warnings, "task_core_hours_used": used}
 
 
 def run_folder(task_id: str, attempt: int) -> str:
@@ -303,12 +348,25 @@ def _remote_uses(
         if (inputs / use["input"]).exists():
             raise ValueError(f"the inputs already hold {use['input']}, which --use-remote fills")
         parent = use["from_attempt"]
-        state = status(root, task_id, parent)
-        if state.get("status") == "failed":
-            raise ValueError(f"could not read the state of attempt {parent}'s job")
-        if state.get("rows") and state["rows"][0].split("|")[1] in UNFINISHED_JOB:
+        if status(root, task_id, parent)["state"] in UNFINISHED_JOB:
             raise ValueError(f"attempt {parent}'s job has not ended; its outputs are not ready")
-    return [(f"{run_folder(task_id, use['from_attempt'])}/{use['output']}", use) for use in uses]
+    return [
+        (
+            f"{run_folder(task_id, use['from_attempt'])}/{use['output']}",
+            _with_origin(root, task_id, use),
+        )
+        for use in uses
+    ]
+
+
+def _with_origin(root: Path, task_id: str, use: dict[str, Any]) -> dict[str, Any]:
+    """Name the attempt that made the file, when the parent had itself taken it remotely."""
+    parent = _submission(root, task_id, use["from_attempt"]) or {}
+    taken = (parent.get("result") or {}).get("remote_inputs", [])
+    source = next((item for item in taken if item["input"] == use["output"]), None)
+    if source is None:
+        return use
+    return use | {"origin_attempt": source.get("origin_attempt", source["from_attempt"])}
 
 
 def _copy_parent_output(

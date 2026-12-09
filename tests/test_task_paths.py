@@ -60,3 +60,24 @@ def test_record_refuses_paths_from_two_attempts_without_one_named(two_attempts, 
         cli.main(["attempt", "record", TASK, SCRIPT, "attempts/2/inputs/vasp/job.lsf"])
     error = capsys.readouterr().err
     assert stopped.value.code == cli.USAGE_ERROR and "--attempt" in error
+
+
+def test_record_links_a_reference_file_from_another_task(two_attempts, capsys) -> None:
+    tasks.create_task(two_attempts, "reference")
+    data = tasks.task_folder(two_attempts, "reference") / "code" / "eos_points.dat"
+    data.write_text("16.48 -3.745\n")
+    recorded = run(
+        capsys, "attempt", "record", TASK, "--from-task", "reference", "code/eos_points.dat"
+    )
+    entry = tasks.ledger_entries(two_attempts, TASK)[-1]
+    assert (entry["arguments"], recorded["recorded"][0]["path"]) == (
+        {"from_task": "reference"},
+        "tasks/reference/code/eos_points.dat",
+    )
+
+
+def test_record_from_another_task_refuses_a_path_outside_it(two_attempts, capsys) -> None:
+    tasks.create_task(two_attempts, "reference")
+    with pytest.raises(SystemExit):
+        cli.main(["attempt", "record", TASK, "--from-task", "reference", "../demo/plan.md"])
+    assert "outside task reference" in capsys.readouterr().err

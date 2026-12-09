@@ -77,7 +77,7 @@ def handle_preview(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def handle_status(args: argparse.Namespace) -> dict[str, Any]:
-    return cooking.status(*_task_context(args))
+    return cooking.status(*_task_context(args), wait_minutes=args.wait)
 
 
 def handle_collect(args: argparse.Namespace) -> dict[str, Any]:
@@ -153,10 +153,16 @@ def handle_attempt_add(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_attempt_record(args: argparse.Namespace) -> dict[str, Any]:
     root = storage.ensure_layout()
-    paths = tasks.task_files(root, args.task, args.paths)
-    attempt = tasks.attempt_for(root, args.task, args.attempt, paths)
+    if args.from_task:
+        paths = tasks.task_files(root, args.from_task, args.paths)
+        attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+        arguments = {"from_task": args.from_task}
+    else:
+        paths = tasks.task_files(root, args.task, args.paths)
+        attempt = tasks.attempt_for(root, args.task, args.attempt, paths)
+        arguments = None
     files = tasks.file_records(root, paths)
-    tasks.record(root, args.task, attempt, "record", outputs=files)
+    tasks.record(root, args.task, attempt, "record", outputs=files, arguments=arguments)
     return {"task": args.task, "attempt": attempt, "recorded": files}
 
 
@@ -421,6 +427,9 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
     tool_run.set_defaults(handler=handle_tool_run)
     status = commands.add_parser("status", help="scheduler state of the attempt's job")
     status.add_argument("task")
+    status.add_argument(
+        "--wait", type=int, metavar="MINUTES", help="ask again until the job ends, up to MINUTES"
+    )
     cancel = commands.add_parser("cancel", help="kill the attempt's job (owner approves)")
     cancel.add_argument("task")
     handlers = {
@@ -524,6 +533,11 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     record.add_argument("task")
     record.add_argument("paths", nargs="+", type=Path, help="files or folders inside the task")
     record.add_argument("--attempt", type=int, help="attempt to record against (default: latest)")
+    record.add_argument(
+        "--from-task",
+        metavar="OTHER",
+        help="record files of another task that this one reads, e.g. a reference result",
+    )
     record.set_defaults(handler=handle_attempt_record)
     add = attempt_commands.add_parser(
         "add", help="copy a saved source file (a potential, a model file) into the inputs"
