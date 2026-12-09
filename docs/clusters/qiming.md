@@ -36,7 +36,7 @@ module load MODULES_FOR_THIS_BUILD
 mpirun -np CORES /path/to/vasp_std > vasp.log 2>&1
 ```
 
-Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`. After the owner approves that job in chat: `mk submit TASK attempts/N/inputs/vasp/job.lsf --potcar-set potpaw_PBE`, then `mk status TASK`, and `mk collect TASK vasp/OUTCAR vasp/CONTCAR vasp/vasp.log vasp/JOBID.out`. The `.out` file is LSF's job report; collecting it records what the job used.
+Then `mk preview TASK attempts/N/inputs/vasp/job.lsf`. Within the owner's allowance (or after the owner approves the job in chat): `mk submit TASK attempts/N/inputs/vasp/job.lsf --potcar-set potpaw_PBE`, then `mk status TASK`, and `mk collect TASK vasp/OUTCAR vasp/CONTCAR vasp/vasp.log vasp/JOBID.out`. The `.out` file is LSF's job report; collecting it records what the job used.
 
 ## Engines
 

@@ -66,7 +66,7 @@ Ask first: a short name for the cluster (it becomes the SSH alias and the note's
 
    Addresses, account names and personal paths go only in this file, which Git ignores.
 
-The owner can now have chefs submit jobs that the owner approves one at a time. Building a machine-learning runtime on the cluster is a separate step that needs the owner's approval (`docs/REMOTE-RUNTIMES.md`).
+The owner can now have chefs submit jobs within a compute allowance the owner sets. Building a machine-learning runtime on the cluster is a separate step that needs the owner's approval (`docs/REMOTE-RUNTIMES.md`).
 
 ## Report
 

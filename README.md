@@ -46,7 +46,7 @@ Click the picture for the [interactive version](https://ruihaoqiu.github.io/mate
 
 ## The brigade
 
-Open this project in Claude Code (the desktop app or a plain `claude`) and you are talking to the head chef. It hands each task to a station chef, run as its subagent, brings every job to you for approval, and checks each result before telling you it is done. It never cooks, so its check is independent. Where the CLI works, you can also start any chef directly with `claude --agent NAME`.
+Open this project in Claude Code (the desktop app or a plain `claude`) and you are talking to the head chef. It hands each task to a station chef, run as its subagent, agrees each order's compute allowance with you, and checks each result before telling you it is done. It never cooks, so its check is independent. Where the CLI works, you can also start any chef directly with `claude --agent NAME`.
 
 | Chef | Runs as | Station |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ An order that crosses stations becomes a chain of tasks. For example, the DFT ch
 1. **Order.** You give a chef a goal.
 2. **Plan.** The chef writes acceptance criteria and its reasons for each setting, with sources.
 3. **Prepare.** It fetches structures with their provenance, then writes the inputs.
-4. **Approve.** The chef shows the queues, its time estimate and `mk preview`. You pick the queue and approve that one job.
+4. **Allow.** The chef shows the queues and its time estimate. You set an allowance (queues, time per job, core-hours per task), and the chef submits within it without asking again.
 5. **Cook.** MK submits the job to the cluster and collects the outputs.
 6. **Taste.** The chef reads the outputs against its criteria and writes the report, including what was not checked.
 
@@ -90,7 +90,7 @@ Then say **"set up the kitchen"**. The head chef follows the [`kitchen-setup`](.
 | --- | --- | --- |
 | 1. Look around | nothing more | browse sources and models, plan tasks, prepare inputs |
 | 2. Fetch data | your API keys in `.env` | fetch structures and reference data, saved with provenance |
-| 3. Run jobs | an SSH connection to your cluster | have chefs submit jobs you approve, and collect the results |
+| 3. Run jobs | an SSH connection to your cluster | have chefs submit jobs within an allowance you set, and collect the results |
 
 You type every key and password yourself; the chef never asks for one in chat. Submitting jobs works on LSF clusters today. On Slurm, MK can list partitions and jobs but can't submit yet.
 
@@ -114,7 +114,7 @@ To set things up by hand, see [install and configure](docs/CONFIGURATION.md). Ev
 ## House rules
 
 The rules every chef follows are in [AGENTS.md](AGENTS.md). Claude Code reads them through [CLAUDE.md](CLAUDE.md), and Codex reads them directly. In short:
-- No job runs, and no change is merged, without your approval.
+- No job runs outside the allowance you set, and no change is merged, without your approval.
 - Every choice has a reason and a source, or is marked "unverified".
 - Credentials never leave `.env`.
 

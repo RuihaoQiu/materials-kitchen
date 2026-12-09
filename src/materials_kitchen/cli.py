@@ -414,7 +414,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
     submit = commands.add_parser(
-        "submit", help="send an attempt to the cluster and run its job script (owner approves)"
+        "submit",
+        help="send an attempt to the cluster and run its job script (owner sets the allowance)",
     )
     submit.add_argument("task")
     submit.add_argument("script", type=Path, help="job script inside the attempt's inputs")
@@ -463,7 +464,7 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
     status.add_argument(
         "--wait", type=int, metavar="MINUTES", help="ask again until the job ends, up to MINUTES"
     )
-    cancel = commands.add_parser("cancel", help="kill the attempt's job (owner approves)")
+    cancel = commands.add_parser("cancel", help="kill the attempt's job (within the allowance)")
     cancel.add_argument("task")
     handlers = {
         submit: handle_submit,

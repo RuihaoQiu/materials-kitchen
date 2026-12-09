@@ -12,7 +12,6 @@ import pytest
 from test_cooking import REMOTE_ROOT, TASK, kitchen  # noqa: F401 (kitchen is a fixture)
 
 from materials_kitchen import cli, compute, tasks, tool_runs
-from materials_kitchen.paths import PROJECT_ROOT
 
 TOOL_PATH = "/work/fixture/tools/vaspkit"
 RUN_DIR = f"{REMOTE_ROOT}/runs/{TASK}/tools/1-vaspkit"
@@ -149,9 +148,3 @@ def test_the_command_line_takes_input_lines_and_task_paths(task_root, capsys) ->
     with patch.object(compute.subprocess, "run", side_effect=ToolCluster(poscar)):
         assert cli.main(["tool-run", TASK, "vaspkit", "--input", "303", POSCAR]) == 0
     assert json.loads(capsys.readouterr().out)["input"] == ["303"]
-
-
-def test_claude_code_asks_the_owner_before_jobs_and_tool_runs() -> None:
-    settings = json.loads((PROJECT_ROOT / ".claude" / "settings.json").read_text())
-    asked = " ".join(settings["permissions"]["ask"])
-    assert all(f"mk {command}:" in asked for command in ("submit", "cancel", "tool-run"))

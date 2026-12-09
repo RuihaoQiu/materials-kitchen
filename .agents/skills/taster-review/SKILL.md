@@ -49,7 +49,7 @@ EOF
 
 - `plan.md` starts with `Chef: NAME`, states the question and the observable, and has acceptance criteria with numbers.
 - The criteria were written before the run: a `record` of `plan.md` comes before the first `submit` in the ledger. If `plan.md` was recorded again after the run, compare the criteria; ones added after the results were seen do not count as acceptance.
-- The engine, the system and the budget are ones the owner chose. An empty budget, or a queue and wall time not yet approved, is a finding before any submission.
+- The engine, the system and the budget are ones the owner chose. A missing allowance, or a job outside it that the owner did not approve, is a finding.
 
 ## 3. The decisions
 

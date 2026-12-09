@@ -57,4 +57,4 @@ Model weights and scientific execution stay on remote servers; see [remote runti
 | LSF over SSH | `queues`, `preview`, `submit`, `status`, `collect`, `cancel`; read-only `remote-inventory` and `scheduler` | The queue and time, chosen by the owner for each job |
 | Slurm over SSH | Read-only `remote-inventory` and `scheduler` queries | Submission is not implemented yet |
 
-SSH runs in batch mode with strict host-key verification. `mk submit` and `mk cancel` need the owner's approval for each job; Claude Code also asks through `.claude/settings.json`.
+SSH runs in batch mode with strict host-key verification. `mk submit` and `mk cancel` run within the compute allowance the owner sets in chat; a job outside it needs the owner's approval.
