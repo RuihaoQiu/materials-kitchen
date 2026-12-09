@@ -68,11 +68,11 @@ def save_nist_file(capsys: pytest.CaptureFixture, payload: bytes) -> Path:
     return Path(result["bundle"])
 
 
-def save_uploaded_cif(root: Path, capsys: pytest.CaptureFixture) -> str:
+def save_uploaded_cif(root: Path, capsys: pytest.CaptureFixture, name: str = "si.cif") -> str:
     uploads = root / "uploads"
     uploads.mkdir()
-    write(uploads / "si.cif", read(FIXTURES_DIR / "structure.extxyz"), format="cif")
-    return run(capsys, "source", "uploads", "--file", "si.cif", "--save", "--task", TASK)["bundle"]
+    write(uploads / name, read(FIXTURES_DIR / "structure.extxyz"), format="cif")
+    return run(capsys, "source", "uploads", "--file", name, "--save", "--task", TASK)["bundle"]
 
 
 def inputs(root: Path) -> Path:
@@ -136,9 +136,43 @@ def test_prepare_reads_a_saved_structure_file_in_the_format_given(root: Path, ca
     assert len(data) == len(read(FIXTURES_DIR / "structure.extxyz"))
 
 
-def test_prepare_needs_a_format_for_a_saved_structure_file(root: Path, capsys) -> None:
+def test_prepare_reads_an_uploaded_file_in_the_format_its_name_shows(root: Path, capsys) -> None:
     bundle = save_uploaded_cif(root, capsys)
+    run(capsys, "prepare", "lammps", bundle, "--task", TASK)
+    data = read(inputs(root) / "lammps" / "structure.data", format="lammps-data")
+    assert len(data) == len(read(FIXTURES_DIR / "structure.extxyz"))
+
+
+def test_prepare_needs_a_format_when_the_uploaded_name_does_not_show_one(
+    root: Path, capsys
+) -> None:
+    bundle = save_uploaded_cif(root, capsys, name="si-structure")
     assert "--format" in usage_error(capsys, "prepare", "lammps", bundle, "--task", TASK)
+
+
+def test_preparing_again_names_the_option_that_replaces_the_structure(root: Path, capsys) -> None:
+    bundle = save_uploaded_cif(root, capsys)
+    run(capsys, "prepare", "vasp", bundle, "--task", TASK)
+    assert "--replace" in usage_error(capsys, "prepare", "vasp", bundle, "--task", TASK)
+
+
+def test_replace_rewrites_the_structure_and_keeps_the_chefs_files(root: Path, capsys) -> None:
+    bundle = save_uploaded_cif(root, capsys)
+    run(capsys, "prepare", "vasp", bundle, "--task", TASK)
+    incar = inputs(root) / "vasp" / "INCAR"
+    incar.write_text("ENCUT = 520\n")
+    (inputs(root) / "vasp" / "POSCAR").write_text("edited by hand\n")
+    run(capsys, "prepare", "vasp", bundle, "--task", TASK, "--replace")
+    rewritten = read(inputs(root) / "vasp" / "POSCAR", format="vasp")
+    assert (len(rewritten), incar.read_text()) == (2, "ENCUT = 520\n")
+
+
+def test_replace_is_refused_once_the_attempt_was_submitted(root: Path, capsys) -> None:
+    bundle = save_uploaded_cif(root, capsys)
+    run(capsys, "prepare", "vasp", bundle, "--task", TASK)
+    tasks.record(root, TASK, 1, "submit", result={"job_id": "1"})
+    error = usage_error(capsys, "prepare", "vasp", bundle, "--task", TASK, "--replace")
+    assert "mk attempt new" in error
 
 
 def test_prepare_refuses_an_edited_bundle(root: Path, capsys) -> None:

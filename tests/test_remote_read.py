@@ -106,11 +106,23 @@ def test_an_attempt_not_yet_submitted_has_no_run_folder_to_read(kitchen) -> None
         read(kitchen[0], ["ls"])
 
 
-def test_options_after_the_separator_belong_to_the_remote_command(submitted, capsys) -> None:
-    os.environ["MATERIALS_STORAGE_ROOT"] = str(submitted)
+def read_on_the_command_line(root: Path, capsys, *command: str) -> str:
+    os.environ["MATERIALS_STORAGE_ROOT"] = str(root)
     with patch.object(compute.subprocess, "run", side_effect=ReadingCluster()):
-        assert cli.main(["remote-read", TASK, "--", "grep", "-n", "TOTEN", "vasp/OUTCAR"]) == 0
-    assert json.loads(capsys.readouterr().out)["command"] == ["grep", "-n", "TOTEN", "vasp/OUTCAR"]
+        assert cli.main(["remote-read", TASK, "--", *command]) == 0
+    return capsys.readouterr().out
+
+
+def test_options_after_the_separator_belong_to_the_remote_command(submitted, capsys) -> None:
+    printed = read_on_the_command_line(submitted, capsys, "grep", "-n", "TOTEN", "vasp/OUTCAR")
+    record = json.loads(printed[len(OUTPUT) :])
+    assert record["command"] == ["grep", "-n", "TOTEN", "vasp/OUTCAR"]
+
+
+def test_the_command_line_prints_the_output_as_plain_text_first(submitted, capsys) -> None:
+    assert read_on_the_command_line(submitted, capsys, "grep", "TOTEN", "vasp/OUTCAR").startswith(
+        OUTPUT
+    )
 
 
 def test_a_lost_connection_is_an_error_and_records_nothing(submitted) -> None:

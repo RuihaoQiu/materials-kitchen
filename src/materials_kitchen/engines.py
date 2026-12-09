@@ -47,14 +47,14 @@ PREPARE_TARGETS = (*INPUTS, PLAIN_STRUCTURE)
 WRITE_OPTIONS = {"lammps-data": {"masses": True}}
 
 
-def prepare(engine, atoms, output, *, source=None):
+def prepare(engine, atoms, output, *, source=None, replace=False):
     from ase.io import write
 
     if engine == PLAIN_STRUCTURE:
         (filename, format_name), template = PLAIN_STRUCTURE_FILE, None
     else:
         filename, format_name, template, content = INPUTS[engine]
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(parents=True, exist_ok=replace)
     structure = atoms.copy()
     # Velocities (a CONTCAR's last block) are not structure; a recook keeps them with --use.
     structure.set_momenta(None)

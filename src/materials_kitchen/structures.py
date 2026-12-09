@@ -64,9 +64,10 @@ def _from_bundle(bundle: Path, record: str | None, format_name: str | None) -> L
         atoms, origin["record"] = _mp_structure(artifact, record)
     elif record:
         raise ValueError("--record applies to Materials Project bundles only")
-    elif not format_name:
-        raise ValueError("give --format (an ASE format name such as cif) to read this bundle")
     else:
+        format_name = format_name or _format_from_name(provenance["identifier"])
+        if not format_name:
+            raise ValueError("give --format (an ASE format name such as cif) to read this bundle")
         atoms = _read_file(artifact, format_name)
     return LoadedStructure(atoms, origin, [artifact])
 
@@ -93,6 +94,16 @@ def _choose_record(records: list[dict[str, Any]], wanted: str | None) -> dict[st
         if material_key(str(record.get(MP_ID))) == material_key(wanted):
             return record
     raise ValueError(f"the bundle has no record {wanted}; it holds {', '.join(map(str, held))}")
+
+
+def _format_from_name(identifier: str) -> str | None:
+    """The ASE format a saved file's original name shows (si.cif, POSCAR), if it shows one."""
+    from ase.io.formats import UnknownFileTypeError, filetype
+
+    try:
+        return filetype(identifier, read=False)
+    except UnknownFileTypeError:
+        return None
 
 
 def _read_file(path: Path, format_name: str | None) -> Any:
