@@ -88,6 +88,8 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 
 `mk tool-run TASK TOOL --input LINE FILE...` runs a helper tool the owner listed as `REMOTE_TOOL_<NAME>` (vaspkit, for example) on copies of task files, in a new folder `runs/TASK/tools/N-TOOL/` on the login node, with each `--input` as one line of its stdin, a 120 s limit, and its screen output in `TOOL.log`. A POTCAR the tool wrote is deleted there with only its TITEL lines kept; every other file it made or changed comes back to `code/tool-runs/N-TOOL/`, checked against its checksum on the cluster. The ledger's `tool-run` entry holds the tool, its path, the input lines, the input and output checksums and the exit status. Claude Code asks the owner before each run.
 
+In zsh, an unquoted `$files` holding space-separated names stays one argument, so `mk collect TASK $files` fails with "must be a plain path". Use an array (`files=(a/OUTCAR b/OUTCAR)`) or `${=files}`, or give `collect` a quoted pattern.
+
 ## All commands
 
 | Command | Purpose |
@@ -115,7 +117,7 @@ The chef writes the job script; the owner picks the queue and time after seeing 
 | `mk remote-read TASK [--attempt N] -- COMMAND [ARG...]` | Run one `grep`, `tail`, `head`, `wc`, `ls` or `sha256sum` in the attempt's run folder, paths inside it only and never a POTCAR; returns the output and records the command, exit status and output checksum. A search that finds nothing is reported, not refused |
 | `mk tool-run TASK TOOL [--input LINE]... FILE...` | Run a helper tool listed as `REMOTE_TOOL_<NAME>` on copies of task files in `runs/TASK/tools/N-TOOL/`; POTCARs it wrote are deleted there (TITEL kept), other new files come back to `code/tool-runs/N-TOOL/` with checksums. Claude Code asks the owner first |
 | `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums. A name with `*` (`'eos-*/OUTCAR'`, quoted) is expanded in the run folder and the matches are logged; an LSF job report among them records the job's actual use |
-| `mk attempt outcome TASK passed\|failed --note TEXT [--attempt N]` | Record the chef's verdict on an attempt against the plan's criteria; a later verdict is shown, the earlier kept |
+| `mk attempt outcome TASK passed\|failed --note TEXT [--attempt N]` | Record the chef's verdict on an attempt against the plan's criteria; a later verdict is shown, the earlier kept. `passed` means the result can be trusted; a method that misses its reference is a finding for the note |
 | `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--record ID] [--format FMT] [--derived-from BUNDLE]` | Write a structure and draft input scaffold from a structure file or a saved bundle; `structure` as ENGINE writes only `structure.extxyz`, for a Python or ASE script |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |
 

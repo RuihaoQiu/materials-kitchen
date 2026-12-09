@@ -16,7 +16,7 @@ description: Plan an energy-volume (E(V)) scan and fit an equation of state to g
 ## Fit
 
 ```sh
-python scripts/fit_eos.py POINTS_FILE        # two columns: volume (A^3) and energy (eV)
+python scripts/fit_eos.py POINTS_FILE        # volume (A^3) and energy (eV) first; later columns are skipped
 ```
 
 The script fits Birch–Murnaghan, Vinet and Murnaghan forms with ASE and prints V0, E0, B0 (GPa), B0' and the RMS residual for each, the spread between the forms, and warnings when the scan does not bracket the minimum. It needs ASE and NumPy.
@@ -28,6 +28,7 @@ The script fits Birch–Murnaghan, Vinet and Murnaghan forms with ASE and prints
 - **Agreement between forms.** When V0 and B0 differ between Birch–Murnaghan and Vinet by more than your target precision, the result depends on the form; narrow the range around the minimum or add points.
 - **Self-consistency.** V0 from the fit should match the volume of a full relaxation with the same settings. A mismatch means the relaxation stopped early, the stress threshold was loose, or Pulay stress biased one of them.
 - **B0' is fragile.** It depends strongly on the range and on noise. Report it with that caveat, and do not compare B0' between methods from narrow scans.
+- **Uncertainty from convergence.** The spread between forms is only the fit's part. For the settings' part, take the pressure change ΔP at the fitted volume between your settings and tighter ones (denser k-mesh, higher ENCUT) and convert it: ΔV/V ≈ ΔP/B0, so δa ≈ a·ΔP/(3·B0) for a cubic cell. For B0, refit the scan at the tighter setting if you can afford it, or say the B0 uncertainty is not established.
 - **Units and normalisation.** Fit energies and volumes for the same cell. ASE returns B0 in eV/Å³; 1 eV/Å³ = 160.2177 GPa. Say whether V0 and E0 are per cell, per atom or per formula unit.
 
 ## Report

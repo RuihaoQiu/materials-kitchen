@@ -71,6 +71,13 @@ grep -c "reached required accuracy" OUTCAR
 grep -E "in kB|external pressure" OUTCAR | tail -2
 ```
 
+**Cell volume (Å³).** `volume of cell` is printed with only two decimals, too coarse for an E(V) fit or a small volume change. Take the volume from the last `direct lattice vectors` block (its first three columns) instead:
+
+```sh
+grep -A3 "direct lattice vectors" OUTCAR | tail -n 3 | awk '{a[NR]=$1; b[NR]=$2; c[NR]=$3}
+  END {printf "%.6f\n", a[1]*(b[2]*c[3]-c[2]*b[3]) - b[1]*(a[2]*c[3]-c[2]*a[3]) + c[1]*(a[2]*b[3]-b[2]*a[3])}'
+```
+
 **Fermi energy (eV)** for the last electronic step, and **total magnetization** (spin-polarized runs, `ISPIN = 2`, only):
 
 ```sh
