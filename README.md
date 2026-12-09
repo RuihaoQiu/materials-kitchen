@@ -8,15 +8,7 @@ Materials Kitchen (MK) is a kitchen for AI agents doing computational materials 
 
 ## The improvement loop
 
-```mermaid
-flowchart LR
-  propose["1. Propose cases<br/>with checks set in advance"] --> run["2. Chefs run them<br/>on the cluster"]
-  run --> record["3. MK records<br/>every step"]
-  record --> review["4. Review against<br/>the checks"]
-  review --> fix["5. Fix the kitchen<br/>or the agents"]
-  fix --> merge["6. You merge"]
-  merge --> propose
-```
+[![The improvement loop: propose, run, record, review, fix, merge](docs/images/improvement-loop.png)](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html)
 
 1. **Propose.** The builder writes a round of cases (in [docs/cases/](docs/cases/)), each with the checks its review will be judged against, written before anything runs, and a share of the compute. You approve the round and its core-hours.
 2. **Run.** The head chef hands each case to a station chef, which plans, prepares, submits within the approved share and tastes the results.
