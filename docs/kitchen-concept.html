@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Materials Kitchen</title>
 <!-- Icons: Google Material Symbols (Apache 2.0), only the glyphs this page uses. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=alt_route,arrow_back,arrow_forward,construction,cyclone,database,dns,download,edit_note,fact_check,history,lightbulb,local_fire_department,menu_book,neurology,person,rate_review,receipt_long,restaurant,science,search,skillet,supervisor_account,task_alt,tune,visibility&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=alt_route,arrow_back,arrow_downward,arrow_forward,arrow_upward,autorenew,build,checklist,construction,cyclone,database,dns,download,edit_note,fact_check,history,lightbulb,local_fire_department,menu_book,merge,neurology,person,rate_review,receipt_long,restaurant,science,search,skillet,supervisor_account,task_alt,tune,verified,visibility&display=block">
 <style>
   :root {
     --bg: #faf8f5; --panel: #ffffff; --ink: #1f2328; --muted: #5d6670; --line: #e3ddd4;
     --owner: #7a4fd1; --owner-soft: #efe8fb;
     --chef: #c8571b; --chef-soft: #fbeadf;
     --kitchen: #1f7a6d; --kitchen-soft: #e0f1ee;
+    --builder: #2c62a8; --builder-soft: #e2ebf7;
     --wait: #8a6d1a; --wait-soft: #f7efd6;
     --code-bg: #f3efe9;
   }
@@ -21,6 +22,7 @@
       --owner: #b294f2; --owner-soft: #2c2440;
       --chef: #f08b52; --chef-soft: #3a261b;
       --kitchen: #5cc3b2; --kitchen-soft: #18322e;
+      --builder: #86b3ec; --builder-soft: #1b2738;
       --wait: #d9b552; --wait-soft: #352d16;
       --code-bg: #24282d;
     }
@@ -30,6 +32,7 @@
     --owner: #b294f2; --owner-soft: #2c2440;
     --chef: #f08b52; --chef-soft: #3a261b;
     --kitchen: #5cc3b2; --kitchen-soft: #18322e;
+    --builder: #86b3ec; --builder-soft: #1b2738;
     --wait: #d9b552; --wait-soft: #352d16;
     --code-bg: #24282d;
   }
@@ -53,6 +56,13 @@
   .zone.owner { --c: var(--owner); --soft: var(--owner-soft); }
   .zone.chef { --c: var(--chef); --soft: var(--chef-soft); }
   .zone.kitchen { --c: var(--kitchen); --soft: var(--kitchen-soft); }
+  .zone.builder { --c: var(--builder); --soft: var(--builder-soft); grid-column: 1 / -1; flex-direction: row; align-items: stretch; gap: 14px; }
+  .builder .zone-head { flex: 0 0 300px; }
+  .builder .mods { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .builder .mod { min-height: 0; }
+  .vlink { grid-column: 1 / -1; display: flex; justify-content: center; gap: 48px; padding: 10px 0; font-size: 0.74rem; color: var(--muted); }
+  .vlink span { display: inline-flex; align-items: center; gap: 2px; }
+  .vlink .arr { font-size: 1.5rem; color: var(--ink); margin-right: 2px; }
   .who { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c); font-weight: 700; }
   .zone-head h3 { margin: 0; font-size: 1.25rem; }
   .zone-head p { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
@@ -98,6 +108,9 @@
   .station rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: stroke 0.15s, fill 0.15s; }
   .station text { fill: var(--ink); font-size: 14px; font-weight: 600; pointer-events: none; }
   .station text.sym { font-family: "Material Symbols Rounded"; font-size: 24px; font-weight: normal; fill: var(--chef); }
+  .improve .station text.sym { fill: var(--builder); }
+  .arrow.round { stroke: var(--builder); stroke-dasharray: 6 5; }
+  .arrowhead.round { fill: var(--builder); }
   .station text.small { fill: var(--muted); font-size: 11.5px; font-weight: 400; }
   .arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; }
   .arrow.recook { stroke: var(--chef); stroke-dasharray: 6 5; }
@@ -162,6 +175,10 @@
     .link { flex-direction: row; justify-content: center; gap: 40px; padding: 8px 0; }
     .link .arr { transform: rotate(90deg); }
     .kitchen .mods { grid-template-columns: 1fr 1fr; }
+    .zone.builder { flex-direction: column; }
+    .builder .zone-head { flex: none; }
+    .builder .mods { grid-template-columns: 1fr 1fr; }
+    .vlink { flex-direction: column; align-items: center; gap: 4px; }
     h1 { font-size: 1.8rem; }
   }
 </style>
@@ -169,14 +186,14 @@
 <body>
 <main>
   <h1>Materials Kitchen</h1>
-  <p class="lede">A kitchen for computational materials science. AI agents cook, the kitchen supplies the tools and keeps the books, and you own the restaurant.</p>
+  <p class="lede">A kitchen for computational materials science that improves itself. AI agents cook, the kitchen supplies the tools and keeps the books, a builder turns what went wrong into fixes, and you own the restaurant.</p>
 
   <p class="sub" style="margin-top:22px">Click any chef or card to see what is inside.</p>
-  <section class="map" aria-label="Owner, chef and kitchen">
+  <section class="map" aria-label="Owner, chefs, kitchen and builder">
     <div class="zone owner">
-      <div class="zone-head"><div class="who">You</div><h3><span class="ico" aria-hidden="true">person</span>Owner</h3><p>Sets the goal and approves every job.</p></div>
+      <div class="zone-head"><div class="who">You</div><h3><span class="ico" aria-hidden="true">person</span>Owner</h3><p>Sets the goal, approves every job and merges every fix.</p></div>
       <div class="mods">
-        <button class="mod" data-mod="owner"><b><span class="ico" aria-hidden="true">task_alt</span>Decisions</b><span class="what">goal · budget · approvals · verdict</span><span class="where">in chat</span></button>
+        <button class="mod" data-mod="owner"><b><span class="ico" aria-hidden="true">task_alt</span>Decisions</b><span class="what">goal · budget · approvals · verdict · merges</span><span class="where">in chat</span></button>
       </div>
     </div>
     <div class="link" aria-hidden="true">
@@ -213,6 +230,19 @@
       </div>
       <div class="books"><span class="ico" aria-hidden="true">history</span><b>The books:</b> every action is logged with checksums.</div>
     </div>
+    <div class="vlink" aria-hidden="true">
+      <span><span class="arr ico">arrow_upward</span>fixes to the kitchen and the chefs' instructions</span>
+      <span><span class="arr ico">arrow_downward</span>kitchen feedback, reviews and the books</span>
+    </div>
+    <div class="zone builder">
+      <div class="zone-head"><div class="who">An AI on MK itself</div><h3><span class="ico" aria-hidden="true">autorenew</span>Builder</h3><p>Proposes test rounds, reads what went wrong and fixes the kitchen or the chefs. You merge.</p></div>
+      <div class="mods">
+        <button class="mod" data-mod="cases"><b><span class="ico" aria-hidden="true">checklist</span>Cases</b><span class="what">orders with checks set in advance</span><span class="where">docs/cases</span></button>
+        <button class="mod" data-mod="findings"><b><span class="ico" aria-hidden="true">rate_review</span>Findings</b><span class="what">reviews and kitchen feedback</span><span class="where">review.md · report.md</span></button>
+        <button class="mod" data-mod="fixes"><b><span class="ico" aria-hidden="true">build</span>Fixes</b><span class="what">code with a failing test, or a skill</span><span class="where">pull requests</span></button>
+        <button class="mod" data-mod="evals"><b><span class="ico" aria-hidden="true">verified</span>Evals</b><span class="what">what the next round should see</span><span class="where">docs/IMPROVEMENTS.md</span></button>
+      </div>
+    </div>
   </section>
   <section class="mdetail" id="mdetail" aria-live="polite">
     <div class="mhead"><span class="who" id="m-who"></span><h3 id="m-title"></h3><p id="m-summary"></p><div class="chips" id="m-lives"></div></div>
@@ -227,8 +257,36 @@
   </section>
   <p class="rule"><b>The kitchen decides nothing.</b> <code>mk prepare</code> leaves <code>&lt;SELECT&gt;</code> placeholders instead of quietly picking a cutoff, because a hidden default is a decision nobody sees.</p>
 
+  <h2>The improvement loop</h2>
+  <p class="sub">One round of cases at a time. Round 3 ran five orders on 0.90 of 4 approved core-hours and ended in two merged pull requests.</p>
+  <div class="loop-wrap">
+    <div class="loop improve">
+      <svg viewBox="0 0 1120 205" role="img" aria-label="Improvement loop: propose, run, record, review, fix, merge; the next round tests what the fixes promised">
+        <defs>
+          <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead round" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <g transform="translate(27,0)">
+        <path class="arrow round" marker-end="url(#ahb)" d="M978,82 C978,32 88,32 88,80"/>
+        <text class="center-label" x="533" y="30" text-anchor="middle" style="fill: var(--builder)">next round: test the Eval lines</text>
+        <g class="station"><rect x="10" y="86" width="156" height="76" rx="12"/><text class="sym" x="88" y="117" text-anchor="middle">checklist</text><text x="88" y="137" text-anchor="middle">Propose</text><text class="small" x="88" y="153" text-anchor="middle">builder · checks first</text></g>
+        <path class="arrow" marker-end="url(#ah)" d="M168,125 L185,125"/>
+        <g class="station"><rect x="188" y="86" width="156" height="76" rx="12"/><text class="sym" x="266" y="117" text-anchor="middle">local_fire_department</text><text x="266" y="137" text-anchor="middle">Run</text><text class="small" x="266" y="153" text-anchor="middle">chefs · the cooking loop</text></g>
+        <path class="arrow" marker-end="url(#ah)" d="M346,125 L363,125"/>
+        <g class="station"><rect x="366" y="86" width="156" height="76" rx="12"/><text class="sym" x="444" y="117" text-anchor="middle">history</text><text x="444" y="137" text-anchor="middle">Record</text><text class="small" x="444" y="153" text-anchor="middle">kitchen · the ledger</text></g>
+        <path class="arrow" marker-end="url(#ah)" d="M524,125 L541,125"/>
+        <g class="station"><rect x="544" y="86" width="156" height="76" rx="12"/><text class="sym" x="622" y="117" text-anchor="middle">rate_review</text><text x="622" y="137" text-anchor="middle">Review</text><text class="small" x="622" y="153" text-anchor="middle">head chef · review.md</text></g>
+        <path class="arrow" marker-end="url(#ah)" d="M702,125 L719,125"/>
+        <g class="station"><rect x="722" y="86" width="156" height="76" rx="12"/><text class="sym" x="800" y="117" text-anchor="middle">build</text><text x="800" y="137" text-anchor="middle">Fix</text><text class="small" x="800" y="153" text-anchor="middle">builder · kitchen or chefs</text></g>
+        <path class="arrow" marker-end="url(#ah)" d="M880,125 L897,125"/>
+        <g class="station"><rect x="900" y="86" width="156" height="76" rx="12"/><text class="sym" x="978" y="117" text-anchor="middle">merge</text><text x="978" y="137" text-anchor="middle">Merge</text><text class="small" x="978" y="153" text-anchor="middle">you · each pull request</text></g>
+        </g>
+        <text class="center-title" x="560" y="194" text-anchor="middle">Checks written before the run · fixes change the kitchen, never the science</text>
+      </svg>
+    </div>
+  </div>
+
   <h2>The cooking loop</h2>
-  <p class="sub">Every station works today, on a real cluster.</p>
+  <p class="sub">How each case, and every order, is cooked. Every station works today, on a real cluster.</p>
   <div class="loop-wrap">
     <div class="loop">
       <svg viewBox="0 0 1120 205" role="img" aria-label="Cooking loop: order, fetch, prepare, cook, watch, taste, decide, review; recook goes back from decide to prepare">
@@ -309,7 +367,7 @@
   </div>
   <div class="takeaways">
     <div class="tk same"><b>Closest to MK</b>AICC and AtomisticSkills: skill packs with tools, like MK's skills and kitchen.</div>
-    <div class="tk diff"><b>Where MK differs</b>An owner approves each job, every task keeps its decisions and a ledger, and preparing never means running.</div>
+    <div class="tk diff"><b>Where MK differs</b>An owner approves each job and merges each fix, every task keeps its decisions and a ledger, and preparing never means running.</div>
     <div class="tk borrow"><b>Worth borrowing</b>Convergence tests, error recovery and HPC safety checks from DREAMS, AutoDFT and VASPilot.</div>
   </div>
 
@@ -333,8 +391,8 @@
     <div class="dir-row">
       <div class="dir-name"><b>Self-improving</b><small>each order makes the next one better</small></div>
       <div class="cell"><b>AutoDFT</b> has a reflection agent that reviews its own runs.</div>
-      <div class="cell now"><span class="st ok">kitchen only</span>Every report's feedback becomes a reviewed fix.</div>
-      <div class="cell next"><span class="st wait">open item</span>Reviewed lessons that carry across tasks, and an eval runner.</div>
+      <div class="cell now"><span class="st ok">by hand</span>A builder session proposes rounds of cases; their findings become fixes to the kitchen and the chefs, which you merge.</div>
+      <div class="cell next"><span class="st wait">open item</span>An eval runner for the Eval lines, and reviewed lessons that carry across tasks.</div>
     </div>
   </div>
 
@@ -345,14 +403,15 @@
   const MODULES = {
     owner: {
       who: "Owner", role: "owner", title: "Decisions",
-      summary: "The owner talks to the head chef: says what to cook, decides what each job may spend, and judges the dish.",
+      summary: "The owner talks to the head chef: says what to cook, decides what each job may spend, and judges the dish. For the builder, the owner approves each test round's compute and merges each fix.",
       lives: ["in chat"],
       groups: [
         { h: "The owner decides", items: [
           ["The goal", "what to cook and why; becomes a task", "every task", "info"],
           ["Queue and time", "per job, after seeing mk queues and the chef's estimate", "every job", "info"],
           ["Submit and cancel", "approved in chat, one job at a time", "every job", "info"],
-          ["The verdict", "good enough, or cook again", "every task", "info"]] },
+          ["The verdict", "good enough, or cook again", "every task", "info"],
+          ["Merges", "each fix the builder proposes, as a pull request", "every fix", "info"]] },
         { h: "The owner receives", items: [
           ["plan.md", "acceptance criteria, written before preparing", "per task", "ok"],
           ["mk preview", "what a job asks for next to what the queue has free", "per job", "ok"],
@@ -514,6 +573,63 @@
           ["CP2K, GPUMD outputs", "how to taste these engines", "open item", "wait"]] }
       ],
       cmd: "Skills are read, not run. They point to commands such as <code>grep -n \"aborting loop\" OUTCAR</code>."
+    },
+    cases: {
+      who: "Builder", role: "builder", title: "Cases",
+      summary: "A round of test orders that the builder proposes and you approve before anything runs. Each case says which chef takes it, what it tests, and the checks its review will be judged against.",
+      lives: ["docs/cases · the repo"],
+      groups: [
+        { h: "In every round", items: [
+          ["Orders", "in the owner's words, one chef each", "per case", "ok"],
+          ["Checks", "written before the run; recalled numbers marked unverified", "per case", "ok"],
+          ["Compute", "core-hours you approve for the round, with a share per case", "per round", "info"],
+          ["Results", "what each case delivered and which checks were not met", "per round", "ok"]] },
+        { h: "Rounds", items: [
+          ["round-3.md", "GaAs bands, Al EOS with PBE and MACE-MP, Al thermal expansion, a literature question", "done", "ok"]] }
+      ],
+      cmd: "No commands: the builder writes the round, and the head chef hands each case to its chef."
+    },
+    findings: {
+      who: "Builder", role: "builder", title: "Findings",
+      summary: "What the builder reads after a round: the head chef's reviews, each chef's kitchen feedback, and the ledgers behind them. A finding names who acts: the kitchen, a chef, or you.",
+      lives: [".kitchen/tasks · this laptop"],
+      groups: [
+        { h: "Read after each round", items: [
+          ["review.md", "verdict and findings, checked against the outputs", "per task", "ok"],
+          ["Kitchen feedback", "the last section of every report.md", "per task", "ok"],
+          ["ledger.jsonl", "every step, with checksums and core-hours used", "per task", "ok"]] }
+      ],
+      cmd: "<code>mk task show ID</code> · <code>mk attempt compare ID 1 2</code>"
+    },
+    fixes: {
+      who: "Builder", role: "builder", title: "Fixes",
+      summary: "Each finding about MK becomes a pull request, in a session apart from the cooking. You review and merge it.",
+      lives: ["a branch per fix · GitHub"],
+      groups: [
+        { h: "Two kinds", items: [
+          ["Kitchen", "code, with a test that fails before the fix", "pull request", "ok"],
+          ["Chefs", "AGENTS.md, a skill or a chef's brief", "pull request", "ok"]] },
+        { h: "Before a pull request", items: [
+          ["uv run pytest", "offline; network access is blocked in tests", "every fix", "ok"],
+          ["uv run ruff check .", "lint and format", "every fix", "ok"]] },
+        { h: "Never", items: [
+          ["Mid-task changes", "a chef working on a task leaves MK's code and rules alone", "rule", "wait"],
+          ["Science", "a fix changes how work is run and recorded, not what a result says", "rule", "wait"]] }
+      ],
+      cmd: "Round 3: seven kitchen fixes in <a href=\"https://github.com/RuihaoQiu/materials-kitchen/pull/47\">#47</a>, skill and house-rule notes in <a href=\"https://github.com/RuihaoQiu/materials-kitchen/pull/48\">#48</a>."
+    },
+    evals: {
+      who: "Builder", role: "builder", title: "Evals",
+      summary: "Every fix closes an item in docs/IMPROVEMENTS.md with an Eval line: what a later end-to-end check of the chefs and the kitchen should see. Problems not fixed yet stay under Open.",
+      lives: ["docs/IMPROVEMENTS.md · the repo"],
+      groups: [
+        { h: "Kept today", items: [
+          ["Open", "kitchen and agent problems still to fix", "running", "ok"],
+          ["Done", "each fix with its date, PR and Eval line", "running", "ok"]] },
+        { h: "Not yet", items: [
+          ["Eval runner", "replays the Eval lines as end-to-end checks", "open item", "wait"]] }
+      ],
+      cmd: "No commands yet: the next round's cases are chosen to test the Eval lines."
     },
     sources: {
       who: "Kitchen", role: "kitchen", title: "Sources",

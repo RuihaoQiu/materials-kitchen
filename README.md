@@ -41,9 +41,9 @@ Today the builder is a Claude Code session started by hand, and you approve each
 
 ## Who does what
 
-[![Owner, chefs and kitchen](docs/images/kitchen-map.png)](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html)
+[![Owner, chefs, kitchen and builder](docs/images/kitchen-map.png)](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html)
 
-Click the picture for the [interactive version](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html), with the cooking loop and how MK compares with other agent systems. [Concepts](docs/CONCEPTS.md) explains the idea in words.
+Click the picture for the [interactive version](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html), with the improvement and cooking loops and how MK compares with other agent systems. [Concepts](docs/CONCEPTS.md) explains the idea in words.
 
 | Role | Who | Decides |
 | --- | --- | --- |
