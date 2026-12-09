@@ -263,21 +263,22 @@
     <div class="loop improve">
       <svg viewBox="0 0 1120 205" role="img" aria-label="Improvement loop: propose, run, record, review, fix, merge; the next round tests what the fixes promised">
         <defs>
+          <marker id="ahi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
           <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead round" d="M0,0 L10,5 L0,10 z"/></marker>
         </defs>
         <g transform="translate(27,0)">
         <path class="arrow round" marker-end="url(#ahb)" d="M978,82 C978,32 88,32 88,80"/>
         <text class="center-label" x="533" y="30" text-anchor="middle" style="fill: var(--builder)">next round: test the Eval lines</text>
         <g class="station"><rect x="10" y="86" width="156" height="76" rx="12"/><text class="sym" x="88" y="117" text-anchor="middle">checklist</text><text x="88" y="137" text-anchor="middle">Propose</text><text class="small" x="88" y="153" text-anchor="middle">builder · checks first</text></g>
-        <path class="arrow" marker-end="url(#ah)" d="M168,125 L185,125"/>
+        <path class="arrow" marker-end="url(#ahi)" d="M168,125 L185,125"/>
         <g class="station"><rect x="188" y="86" width="156" height="76" rx="12"/><text class="sym" x="266" y="117" text-anchor="middle">local_fire_department</text><text x="266" y="137" text-anchor="middle">Run</text><text class="small" x="266" y="153" text-anchor="middle">chefs · the cooking loop</text></g>
-        <path class="arrow" marker-end="url(#ah)" d="M346,125 L363,125"/>
+        <path class="arrow" marker-end="url(#ahi)" d="M346,125 L363,125"/>
         <g class="station"><rect x="366" y="86" width="156" height="76" rx="12"/><text class="sym" x="444" y="117" text-anchor="middle">history</text><text x="444" y="137" text-anchor="middle">Record</text><text class="small" x="444" y="153" text-anchor="middle">kitchen · the ledger</text></g>
-        <path class="arrow" marker-end="url(#ah)" d="M524,125 L541,125"/>
+        <path class="arrow" marker-end="url(#ahi)" d="M524,125 L541,125"/>
         <g class="station"><rect x="544" y="86" width="156" height="76" rx="12"/><text class="sym" x="622" y="117" text-anchor="middle">rate_review</text><text x="622" y="137" text-anchor="middle">Review</text><text class="small" x="622" y="153" text-anchor="middle">head chef · review.md</text></g>
-        <path class="arrow" marker-end="url(#ah)" d="M702,125 L719,125"/>
+        <path class="arrow" marker-end="url(#ahi)" d="M702,125 L719,125"/>
         <g class="station"><rect x="722" y="86" width="156" height="76" rx="12"/><text class="sym" x="800" y="117" text-anchor="middle">build</text><text x="800" y="137" text-anchor="middle">Fix</text><text class="small" x="800" y="153" text-anchor="middle">builder · kitchen or chefs</text></g>
-        <path class="arrow" marker-end="url(#ah)" d="M880,125 L897,125"/>
+        <path class="arrow" marker-end="url(#ahi)" d="M880,125 L897,125"/>
         <g class="station"><rect x="900" y="86" width="156" height="76" rx="12"/><text class="sym" x="978" y="117" text-anchor="middle">merge</text><text x="978" y="137" text-anchor="middle">Merge</text><text class="small" x="978" y="153" text-anchor="middle">you · each pull request</text></g>
         </g>
         <text class="center-title" x="560" y="194" text-anchor="middle">Checks written before the run · fixes change the kitchen, never the science</text>
