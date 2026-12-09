@@ -8,7 +8,7 @@ description: Plan and accept a VASP band-structure or density-of-states calculat
 ## The two-step workflow (semilocal functionals)
 
 1. **Self-consistent run** on a uniform k-mesh, converged as for a static calculation, writing the charge density (`LCHARG = .TRUE.`).
-2. **Non-self-consistent run** that reads that density (`ICHARG = 11`) and only diagonalises at new k-points: a path through the Brillouin zone for bands, or a denser uniform mesh for a DOS.
+2. **Non-self-consistent run** that reads that density (`ICHARG = 11`) and only diagonalises at new k-points: a path through the Brillouin zone for bands, or a denser uniform mesh for a DOS. In MK, make it a new attempt from the self-consistent one with `--use-remote vasp/CHGCAR=vasp/CHGCAR`, so the density is copied on the cluster at submit rather than downloaded and sent back.
 
 Everything except the k-points, the band count and the output switches must be the same in step 2: structure, functional, U values, pseudopotentials, ENCUT, PREC, spin settings. A density from different settings gives a band structure that looks plausible and is wrong.
 

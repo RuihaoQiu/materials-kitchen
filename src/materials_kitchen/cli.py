@@ -120,6 +120,7 @@ def handle_attempt_new(args: argparse.Namespace) -> dict[str, Any]:
         derived_from=args.from_attempt,
         empty=args.empty,
         uses=tuple(args.use),
+        remote_uses=tuple(args.use_remote),
     )
     inputs = tasks.attempt_folder(root, args.task, number) / "inputs"
     return {"task": args.task, "attempt": number, "inputs": str(inputs)}
@@ -485,6 +486,13 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
         default=[],
         metavar="INPUT=OUTPUT",
         help="put a parent output into the inputs, e.g. vasp/POSCAR=vasp/CONTCAR",
+    )
+    attempt.add_argument(
+        "--use-remote",
+        action="append",
+        default=[],
+        metavar="INPUT=OUTPUT",
+        help="at submit, copy a parent output on the cluster, e.g. vasp/CHGCAR=vasp/CHGCAR",
     )
     attempt.set_defaults(handler=handle_attempt_new)
     correct = attempt_commands.add_parser(

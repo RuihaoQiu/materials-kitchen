@@ -30,16 +30,23 @@ def recook(
     derived_from: int | None = None,
     empty: bool = False,
     uses: tuple[str, ...] = (),
+    remote_uses: tuple[str, ...] = (),
 ) -> int:
-    """Create a new attempt holding a copy of the parent's inputs, then any outputs it reuses."""
+    """Create a new attempt holding a copy of the parent's inputs, then any outputs it reuses.
+
+    A remote use is only planned here: `mk submit` copies that output on the cluster.
+    """
     parent = tasks.resolve_attempt(root, task_id, derived_from)
     parent_outputs = tasks.attempt_folder(root, task_id, parent) / OUTPUTS
     planned = [_planned_use(parent_outputs, use) for use in uses]
+    remote = [_planned_remote_use(root, task_id, parent, use) for use in remote_uses]
     number = tasks.create_attempt(root, task_id, change=change, reason=reason, derived_from=parent)
     if not empty:
         _copy_inputs(root, task_id, parent, number)
     for output, name in planned:
         _use_output(root, task_id, number, parent_outputs / output, name)
+    if remote:
+        _plan_remote_uses(root, task_id, number, remote)
     return number
 
 
@@ -99,6 +106,27 @@ def _planned_use(parent_outputs: Path, use: str) -> tuple[str, str]:
     if not (parent_outputs / output).is_file():
         raise ValueError(f"the parent attempt has no output {output}; collect it first")
     return output, name
+
+
+def _planned_remote_use(root: Path, task_id: str, parent: int, use: str) -> dict[str, Any]:
+    name, separator, output = use.partition(USE_SEPARATOR)
+    if not separator:
+        raise ValueError(
+            f"--use-remote takes INPUT=OUTPUT, e.g. vasp/CHGCAR=vasp/CHGCAR, not {use!r}"
+        )
+    _plain_path(name, "the input name")
+    _plain_path(output, "the output")
+    entries = tasks.ledger_entries(root, task_id)
+    if not any(e["action"] == "submit" and e["attempt"] == parent for e in entries):
+        raise ValueError(f"attempt {parent} has not been submitted, so it has no outputs to reuse")
+    return {"input": name, "output": output, "from_attempt": parent}
+
+
+def _plan_remote_uses(root: Path, task_id: str, number: int, uses: list[dict[str, Any]]) -> None:
+    path = tasks.attempt_folder(root, task_id, number) / tasks.ATTEMPT_RECORD
+    details = json.loads(path.read_text(encoding="utf-8"))
+    storage.write_json(path, details | {"remote_uses": uses})
+    tasks.record(root, task_id, number, "use-remote", arguments={"uses": uses})
 
 
 def _plain_path(text: str, what: str) -> None:
