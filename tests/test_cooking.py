@@ -46,6 +46,8 @@ class FakeCluster:
             output = f"{JOB_ID}|RUN|60\n"
         elif "bhosts" in line:
             output = QUEUE_ROWS
+        elif "ls -d" in line:
+            output = "eos-0.94/OUTCAR\neos-1.00/OUTCAR\n"
         elif "bkill" in line:
             output = f"Job <{JOB_ID}> is being terminated\n"
         return subprocess.CompletedProcess(argv, 0, output, "")
@@ -301,3 +303,26 @@ def test_submit_leaves_python_caches_and_finder_files_out(kitchen) -> None:
     submit(kitchen)
     recorded = {Path(item["path"]).name for item in last_entry(root)["inputs"]}
     assert not {"run.cpython-312.pyc", ".DS_Store"} & recorded
+
+
+def test_collect_expands_a_pattern_in_the_run_folder(kitchen) -> None:
+    root, _ = kitchen
+    submit(kitchen)
+    cluster = FakeCluster()
+    with patch.object(compute.subprocess, "run", side_effect=cluster):
+        result = cooking.collect(root, TASK, 1, ["eos-*/OUTCAR"])
+    copied = [argv[-2].rsplit("/", 2)[-2:] for argv in cluster.commands if argv[0] == "scp"]
+    assert (copied, len(result["collected"])) == (
+        [["eos-0.94", "OUTCAR"], ["eos-1.00", "OUTCAR"]],
+        2,
+    )
+
+
+@pytest.mark.parametrize("pattern", ["../*/OUTCAR", "/etc/*", "eos-*;rm -r ./OUTCAR", "*/../x"])
+def test_collect_refuses_a_pattern_that_could_leave_the_run(kitchen, pattern: str) -> None:
+    submit(kitchen)
+    cluster = FakeCluster()
+    with patch.object(compute.subprocess, "run", side_effect=cluster):
+        with pytest.raises(ValueError):
+            cooking.collect(kitchen[0], TASK, 1, [pattern])
+    assert cluster.commands == []

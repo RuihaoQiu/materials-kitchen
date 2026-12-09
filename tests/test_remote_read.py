@@ -120,3 +120,9 @@ def test_a_lost_connection_is_an_error_and_records_nothing(submitted) -> None:
         with pytest.raises(ValueError, match="ssh failed"):
             cooking.read_run_folder(submitted, TASK, 1, ["ls"])
     assert len(tasks.ledger_entries(submitted, TASK)) == before
+
+
+def test_a_file_can_be_checksummed_where_it_lies(submitted) -> None:
+    cluster = ReadingCluster()
+    read(submitted, ["sha256sum", "vasp/CHGCAR"], cluster)
+    assert cluster.remote_lines()[-1] == f"cd {RUN_DIR} && sha256sum vasp/CHGCAR"

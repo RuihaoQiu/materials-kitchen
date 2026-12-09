@@ -1,0 +1,68 @@
+"""A job's state is a field of its own, a chef can wait for it to end, and previews show use."""
+
+import subprocess
+from unittest.mock import patch
+
+import pytest
+from test_cooking import JOB_ID, TASK, FakeCluster, job_script, kitchen, submit  # noqa: F401
+from test_outcomes import collect
+
+from materials_kitchen import compute, cooking
+
+
+class QueueCluster(FakeCluster):
+    """Reports the job in each of `states` in turn, one per bjobs call, then the last forever."""
+
+    def __init__(self, *states: str) -> None:
+        super().__init__()
+        self.states = list(states)
+
+    def __call__(self, argv: list[str], **kwargs) -> subprocess.CompletedProcess:
+        if argv[0] == "ssh" and "bjobs" in argv[-1]:
+            self.commands.append(argv)
+            state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+            rows = f"{JOB_ID}|{state}|60\n" if state else ""
+            return subprocess.CompletedProcess(argv, 0, rows, "")
+        return super().__call__(argv, **kwargs)
+
+
+def status(root, cluster: FakeCluster, **options) -> dict:
+    with patch.object(compute.subprocess, "run", side_effect=cluster):
+        with patch.object(cooking.time, "sleep") as slept:
+            result = cooking.status(root, TASK, 1, **options)
+    return result | {"slept": slept.call_count}
+
+
+@pytest.fixture
+def submitted(kitchen):  # noqa: F811
+    submit(kitchen)
+    return kitchen[0]
+
+
+def test_the_jobs_state_is_its_own_field(submitted) -> None:
+    assert status(submitted, QueueCluster("RUN"))["state"] == "RUN"
+
+
+def test_a_job_the_scheduler_has_forgotten_has_no_state(submitted) -> None:
+    assert status(submitted, QueueCluster(""))["state"] is None
+
+
+def test_waiting_polls_until_the_job_has_ended(submitted) -> None:
+    result = status(submitted, QueueCluster("PEND", "RUN", "DONE"), wait_minutes=10)
+    assert (result["state"], result["slept"]) == ("DONE", 2)
+
+
+def test_waiting_stops_at_its_limit_and_says_the_job_has_not_ended(submitted) -> None:
+    limit = 1
+    result = status(submitted, QueueCluster("RUN"), wait_minutes=limit)
+    expected_polls = limit * cooking.SECONDS_PER_MINUTE // cooking.WAIT_POLL_SECONDS
+    assert (result["state"], result["slept"], result["ended"]) == ("RUN", expected_polls, False)
+
+
+def test_preview_shows_the_core_hours_the_task_has_used_so_far(kitchen) -> None:  # noqa: F811
+    root, inputs = kitchen
+    submit(kitchen)
+    collect(root, "vasp/4242.out")  # an LSF report: 15 s on the 24 cores requested
+    with patch.object(compute.subprocess, "run", side_effect=FakeCluster()):
+        preview = cooking.preview(root, TASK, 1, job_script(inputs))
+    assert preview["task_core_hours_used"] == pytest.approx(24 * 15 / 3600, abs=1e-3)

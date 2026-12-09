@@ -41,7 +41,7 @@ EOF
 
 - The structure traces to a saved source (a `prepare` from the bundle, or `--derived-from`), and the record used is the one the plan names. A bundle's `requested_ids_not_returned` means a requested material did not come back at all; the report should say so. MP's AlphaID form (`mp-aaaaaaft` for `mp-149`) is the same material and is not listed there.
 - Each attempt after the first was made with `mk attempt new --change --reason`, and its change matches what `mk attempt compare TASK PARENT N` shows differs. A mismatch the chef fixed later shows as a `correct` entry in the ledger.
-- An input taken with `--use-remote` (a CHGCAR, a WAVECAR) never appears in the local inputs: its source attempt, output and SHA-256 are under `remote_inputs` in that attempt's `submit` entry, and the source attempt's job had ended (its outcome or usage is recorded).
+- An input taken with `--use-remote` (a CHGCAR, a WAVECAR) never appears in the local inputs: its source attempt, output and SHA-256 are under `remote_inputs` in that attempt's `submit` entry (with `origin_attempt` when the source had itself taken the file remotely), and the source attempt's job had ended (its outcome or usage is recorded).
 - A line from an output still on the cluster that `decisions.md` or `report.md` relies on has a `remote-read` entry in the ledger for the command that produced it; read it again with `mk remote-read` and compare the output's SHA-256 if the line decides a criterion.
 - Each finished attempt has an `outcome` whose verdict and note agree with the outputs and the plan's criteria, and a `usage` entry if the job ran on the cluster.
 
