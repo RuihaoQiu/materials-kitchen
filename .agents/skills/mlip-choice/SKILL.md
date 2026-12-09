@@ -29,6 +29,7 @@ Write the acceptance criteria before running, with numbers:
 
 - **Do not mix energies** from a model with DFT energies, or from two models, in one expression (a formation energy, a reaction energy). Each has its own energy zero.
 - **The energy zero differs** between training sets (for example, PBE+U corrections in Materials Project data). Compare energy differences within one model.
+- **Universal models are systematically soft.** Pretrained universal potentials tend to underpredict the curvature of the energy surface, so bulk moduli, elastic constants, phonon frequencies and barriers come out low even when the lattice constant is good ([Deng et al., npj Comput. Mater. 2025](https://arxiv.org/abs/2405.07105)). In this kitchen, MACE-MP-0b3 medium gave Al's lattice constant within 0.6 % of PBE but B0 25 % low (al-eos-mace). Set thresholds on curvature-dependent properties with this in mind, and tell an MD chef that vibrational and thermal properties will inherit it. Fine-tuning on a few DFT points is the remedy the paper reports.
 - **Extrapolation is silent.** A model returns a number for any structure. High temperatures, compressed cells, surfaces and defects may lie outside the training data; check them on a few DFT points if the study goes there.
 - **Optimizer logs can mislead.** With a cell filter, the logged maximum "force" includes the cell stress. Check atomic forces and stress separately.
 - **Automatic downloads.** Convenience loaders can fetch a default checkpoint at run time. Load an explicit file whose checksum you recorded.

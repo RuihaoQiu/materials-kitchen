@@ -83,6 +83,8 @@ These lines are evidence. Whether the system is equilibrated and the sampling lo
 - the exact command you ran (with `mk remote-read`, the ledger holds it and a checksum of its output)
 - the lines you relied on
 
+Choose the equilibration window from the output, not in advance. Have the input write thermo lines (and any `fix ave/time` file) from the first step of the run, then set `from` where the column you average (`Volume`, `Lx`, `PotEng`) stops drifting, and say in `decisions.md` which lines showed it.
+
 For example: "Temp over steps 10000–20000 averages 298.8 K with a spread of 7.5 K and no trend, so the sampling window is accepted." Then recook with `mk attempt new --change ... --reason ...` if it is not.
 
 The scheduler's own report (for LSF, `Successfully completed` in the job's `.out`) only says the process exited normally. Read the job's `.err` file too: MPI and module problems appear there, not in the log.

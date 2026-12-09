@@ -2,8 +2,9 @@
 
 Usage: python fit_eos.py POINTS_FILE [--forms birchmurnaghan vinet murnaghan]
 
-POINTS_FILE has two whitespace-separated columns, volume in A^3 and energy in eV, for the
-same cell (per cell or per atom, but consistently); lines starting with # are skipped.
+POINTS_FILE has whitespace-separated columns: volume in A^3 and energy in eV first, for the
+same cell (per cell or per atom, but consistently). Further columns and lines starting with #
+are skipped.
 Prints one JSON object. Needs ASE and NumPy. It reports fits and warnings; judging them is yours.
 """
 
@@ -54,7 +55,7 @@ def main() -> None:
     parser.add_argument("points")
     parser.add_argument("--forms", nargs="+", default=DEFAULT_FORMS)
     arguments = parser.parse_args()
-    volumes, energies = np.loadtxt(arguments.points, comments="#", unpack=True)
+    volumes, energies = np.loadtxt(arguments.points, comments="#", usecols=(0, 1), unpack=True)
     order = np.argsort(volumes)
     volumes, energies = volumes[order], energies[order]
     fits = {form: fit_one(volumes, energies, form) for form in arguments.forms}
