@@ -27,10 +27,17 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 - [ ] `mk --help` gives descriptions for only some subcommands. (al-eos-pbe)
 - [ ] `cooking.py` is 442 lines, past the 300-line guide; split it (for example job state and reads apart from submit and collect).
 - [ ] Attempts collected before usage recording existed show `usage: null` in `mk task show`, with no way to backfill from their already-collected `.out` files. (si-bands-pbe)
+- [ ] With about 14 chefs on one SSH master connection, QiMing refuses extra sessions (`Session open refused by peer`, then `Permission denied`). MK reports this like a failed login and does not retry. Recognise the pair and retry after a pause. (VASPBench v0 batch 2: vb0-alf3-dos, vb0-co-vibration, vb0-nio-j2)
+- [ ] `mk collect` with files in several subfolders (`vasp/a/OSZICAR vasp/b/OSZICAR`) failed with `scp: ...: not a regular file`; one file per call worked. Not yet reproduced on main. (vb0-constrained-moments) One chef did not know `collect` takes a pattern (vb0-sio2-dos), so `--help` should show one.
+- [ ] `mk submit` output: with 22 run folders, one POTCAR record per folder cut the job ID out of view (vb0-h2o-tio2). A failed submit printed plain text, not JSON (vb0-alf3-dos). Print the job ID first, or a summary.
+- [ ] `mk preview`'s `task_core_hours_used` counts only jobs whose LSF report was collected, and does not say so; it showed 0 after a finished job (vb0-constrained-moments). It also does not say whether the allowance counts requested or used core-hours (vb0-alf3-dos, vb0-si-hybrid-gap); the owner accepted used core-hours for batch 2.
+- [ ] `mk remote-read` refuses `cat` without naming what it allows (vb0-sio2-dos, vb0-constrained-moments, vb0-h2o-tio2).
+- [ ] Waiting for one run of a job that runs several folders in turn needs hand-written polling over `mk remote-read`. (vb0-alf3-dos)
 
 ### Agent
 
 - [ ] Lessons don't carry across tasks. Something learned in one task (for example, which functional suits a material) is lost unless it is written into a skill or doc. Design a reviewed way to keep lessons, each citing the task it came from.
+- [ ] No tasting skill covers VASP MD output (REPORT, slow growth and blue moon, the `cc>` and `b_m>` lines) or the NMR and EFG blocks of an OUTCAR (LCHIMAG, LEFG); chefs read the formats from the files. (vb0-h2o-tio2, vb0-sio2-dos, vb0-alf3-dos)
 - [ ] The cluster's local note (`docs/clusters/qiming.local.md`) doesn't say which CPU each queue has, and LSF's host-model label can't tell (it reports `Intel_E5` for the EPYC 9654 node). Needed to match builds to queues. (cu-eam-md)
 
 ## Done
