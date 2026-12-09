@@ -9,6 +9,9 @@ from test_outcomes import collect
 
 from materials_kitchen import compute, cooking
 
+# A state for QueueCluster: that bjobs call takes longer than MK's read limit.
+TIMED_OUT = "timed out"
+
 
 class QueueCluster(FakeCluster):
     """Reports the job in each of `states` in turn, one per bjobs call, then the last forever."""
@@ -21,6 +24,8 @@ class QueueCluster(FakeCluster):
         if argv[0] == "ssh" and "bjobs" in argv[-1]:
             self.commands.append(argv)
             state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+            if state == TIMED_OUT:
+                raise subprocess.TimeoutExpired(argv, 15)
             rows = f"{JOB_ID}|{state}|60\n" if state else ""
             return subprocess.CompletedProcess(argv, 0, rows, "")
         return super().__call__(argv, **kwargs)
@@ -50,6 +55,15 @@ def test_a_job_the_scheduler_has_forgotten_has_no_state(submitted) -> None:
 def test_waiting_polls_until_the_job_has_ended(submitted) -> None:
     result = status(submitted, QueueCluster("PEND", "RUN", "DONE"), wait_minutes=10)
     assert (result["state"], result["slept"]) == ("DONE", 2)
+
+
+def test_waiting_asks_again_when_one_scheduler_read_times_out(submitted) -> None:
+    result = status(submitted, QueueCluster("RUN", TIMED_OUT, "DONE"), wait_minutes=10)
+    assert (result["state"], result["ended"]) == ("DONE", True)
+
+
+def test_a_wait_that_ends_on_a_failed_read_does_not_claim_the_job_ended(submitted) -> None:
+    assert status(submitted, QueueCluster(TIMED_OUT), wait_minutes=1)["ended"] is False
 
 
 def test_waiting_stops_at_its_limit_and_says_the_job_has_not_ended(submitted) -> None:

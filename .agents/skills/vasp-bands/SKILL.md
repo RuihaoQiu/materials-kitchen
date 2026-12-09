@@ -33,6 +33,9 @@ Everything except the k-points, the band count and the output switches must be t
 - **Band gap.** Find the band edges from the eigenvalues over all k-points, and say whether the gap is direct or indirect and where the edges are. A path can miss the true edge if it lies off the path; check against the uniform mesh too. A gap read from a smeared DOS is not reliable.
 - **Semilocal functionals underestimate gaps**, often by a large fraction. Say so when you report a PBE gap, and do not compare it with experiment as if it were a prediction.
 - **Spin-polarised systems** have bands for each spin channel; report both. With spin–orbit coupling, the bands are no longer labelled by spin.
+- **Read DOSCAR and EIGENVAL with the installed readers**, not a parser of your own (checked 2026-12-09 on the vb0-fcc-ni-dos and vb0-nio-ldau outputs, ASE 3.30 and pymatgen 2026.10.31):
+  - `ase.calculators.vasp.VaspDos("DOSCAR", efermi=EF)` takes E_F from the self-consistent run. It gives `.energy` (already E − E_F), and `.dos` and `.integrated_dos` with one row per spin. `site_dos(atom, orbital)` gives the projections. With LORBIT 11 the orbital names are `s`, `py`, `pz`, `px`, `dxy`, `dyz`, `dz2`, `dxz` and `dx2`, with `+` or `-` for each spin when ISPIN = 2. There is no `d+`, so sum the five d orbitals yourself. Atoms are counted from 0, in POSCAR order.
+  - `pymatgen.io.vasp.outputs.Eigenval("EIGENVAL")` gives `.eigenvalues[Spin.up]` (k, band, [energy, occupation]). `.eigenvalue_band_properties` gives the gap, CBM, VBM and whether the gap is direct, over both spins together. Report each spin's gap yourself when they differ.
 
 ## Acceptance
 

@@ -5,6 +5,7 @@ import concurrent.futures
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -17,6 +18,7 @@ from materials_kitchen import (
     cooking,
     engines,
     pinned,
+    potcars,
     sources,
     storage,
     structures,
@@ -85,7 +87,15 @@ def handle_collect(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def handle_remote_read(args: argparse.Namespace) -> dict[str, Any]:
-    return cooking.read_run_folder(*_task_context(args), args.remote_command)
+    """Print the remote output as plain text, then return the record of the read."""
+    result = cooking.read_run_folder(*_task_context(args), args.remote_command)
+    output = result.pop("output")
+    sys.stdout.write(output if output.endswith("\n") or not output else output + "\n")
+    return result
+
+
+def handle_potcar_info(args: argparse.Namespace) -> dict[str, Any]:
+    return potcars.library_info(*_task_context(args), args.potcar_set, args.elements)
 
 
 def handle_tool_run(args: argparse.Namespace) -> dict[str, Any]:
@@ -195,7 +205,7 @@ def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
     loaded = structures.load(
         args.file, record=args.record, format_name=args.format, derived_from=args.derived_from
     )
-    engines.prepare(args.engine, loaded.atoms, output, source=loaded.origin)
+    engines.prepare(args.engine, loaded.atoms, output, source=loaded.origin, replace=args.replace)
     if context:
         root, task_id, attempt = context
         arguments = {"engine": args.engine} | (
@@ -214,6 +224,18 @@ def handle_prepare(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _prepare_destination(args: argparse.Namespace, context: tuple | None) -> Path:
+    output = _prepare_folder(args, context)
+    if output.exists() and not args.replace:
+        raise ValueError(f"{output} is already prepared; --replace rewrites its structure")
+    if args.replace and context and _was_submitted(*context):
+        root, task_id, attempt = context
+        raise ValueError(
+            f"attempt {attempt} of {task_id} was submitted; start a new one with mk attempt new"
+        )
+    return output
+
+
+def _prepare_folder(args: argparse.Namespace, context: tuple | None) -> Path:
     if context is None:
         if args.output is None:
             raise ValueError("give an output directory, or --task to prepare into an attempt")
@@ -222,6 +244,11 @@ def _prepare_destination(args: argparse.Namespace, context: tuple | None) -> Pat
         raise ValueError("with --task, inputs are prepared into the attempt; omit the output")
     root, task_id, attempt = context
     return tasks.attempt_folder(root, task_id, attempt) / "inputs" / args.engine
+
+
+def _was_submitted(root: Path, task_id: str, attempt: int) -> bool:
+    entries = tasks.ledger_entries(root, task_id)
+    return any(e["action"] == "submit" and e["attempt"] == attempt for e in entries)
 
 
 def handle_inspect_output(args: argparse.Namespace) -> dict[str, Any]:
@@ -415,6 +442,12 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
         metavar="COMMAND",
         help="after --, e.g. -- grep -c 'General timing' vasp/OUTCAR",
     )
+    potcar_info = commands.add_parser(
+        "potcar-info", help="a library POTCAR's TITEL and ENMAX lines, on record; nothing else"
+    )
+    potcar_info.add_argument("task")
+    potcar_info.add_argument("potcar_set", help="library set, e.g. potpaw_PBE")
+    potcar_info.add_argument("elements", nargs="+", help="POTCAR names, e.g. Si O_h")
     tool_run = commands.add_parser(
         "tool-run", help="run a helper tool the owner listed (vaspkit) on task files, on record"
     )
@@ -437,6 +470,7 @@ def _add_cooking_parsers(commands: argparse._SubParsersAction) -> None:
         preview: handle_preview,
         collect: handle_collect,
         remote_read: handle_remote_read,
+        potcar_info: handle_potcar_info,
         status: handle_status,
         cancel: handle_cancel,
     }
@@ -577,6 +611,11 @@ def _add_engine_parsers(commands: argparse._SubParsersAction) -> None:
         type=Path,
         metavar="BUNDLE",
         help="saved source bundle the structure file was extracted from",
+    )
+    prepare.add_argument(
+        "--replace",
+        action="store_true",
+        help="rewrite the structure in inputs already prepared, keeping the other files",
     )
     _add_task_options(prepare)
     prepare.set_defaults(handler=handle_prepare)

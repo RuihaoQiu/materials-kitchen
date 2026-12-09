@@ -97,24 +97,36 @@ def submit(
 def status(
     root: Path, task_id: str, attempt: int, wait_minutes: int | None = None
 ) -> dict[str, Any]:
-    """The scheduler's view of the attempt's job; with a wait, ask again until the job ends."""
+    """The scheduler's view of the attempt's job; with a wait, ask again until the job ends.
+
+    While waiting, a scheduler read that fails (a slow `bjobs`) is asked again at the next poll.
+    """
     job_id = _job_id(root, task_id, attempt)
-    checked = _job_state(job_id)
     if wait_minutes is None:
-        return checked
+        return _job_state(job_id)
+    checked = _read_job_state(job_id)
     for _ in range(wait_minutes * SECONDS_PER_MINUTE // WAIT_POLL_SECONDS):
-        if checked["state"] not in UNFINISHED_JOB:
+        if _has_ended(checked):
             break
         time.sleep(WAIT_POLL_SECONDS)
-        checked = _job_state(job_id)
-    return checked | {"ended": checked["state"] not in UNFINISHED_JOB}
+        checked = _read_job_state(job_id)
+    return checked | {"ended": _has_ended(checked)}
+
+
+def _has_ended(checked: dict[str, Any]) -> bool:
+    return checked.get("status") != "failed" and checked["state"] not in UNFINISHED_JOB
 
 
 def _job_state(job_id: str) -> dict[str, Any]:
-    """The scheduler's answer, with the state pulled out of its "id|STATE|time" row."""
-    checked = compute.scheduler_check(job_id)
+    checked = _read_job_state(job_id)
     if checked.get("status") == "failed":
         raise ValueError(f"could not read the state of job {job_id}: {checked.get('reason')}")
+    return checked
+
+
+def _read_job_state(job_id: str) -> dict[str, Any]:
+    """The scheduler's answer, with the state pulled out of its "id|STATE|time" row."""
+    checked = compute.scheduler_check(job_id)
     rows = checked.get("rows") or []
     return {"job_id": job_id, "state": rows[0].split("|")[1] if rows else None} | checked
 
