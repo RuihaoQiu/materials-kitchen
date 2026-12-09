@@ -6,6 +6,7 @@ kitchen reads the request from the script, moves files, and records each step in
 """
 
 import hashlib
+import json
 import re
 import shlex
 import shutil
@@ -23,6 +24,8 @@ READ_PROGRAMS = ("grep", "tail", "head", "wc", "ls")
 # An absolute or home path, also after an option (-f/etc/x, --file=/etc/x), or a .. segment.
 OUTSIDE_RUN = re.compile(r"^(?:-[A-Za-z]*)?[/~]|=[/~]|(?:^|/)\.\.(?:/|$)")
 POTCAR_SPEC = "POTCAR.spec"
+# LSF states of a job that has not ended; its outputs are not ready to reuse.
+UNFINISHED_JOB = ("PEND", "RUN", "PSUSP", "USUSP", "SSUSP")
 # Left by a compile check or Finder; never inputs, so submit removes them before copying.
 CACHE_FOLDERS = ("__pycache__",)
 CACHE_FILES = (".DS_Store", "*.pyc")
@@ -62,16 +65,19 @@ def submit(
     specs = sorted(inputs.rglob(POTCAR_SPEC))
     if specs and not potcar_set:
         raise ValueError("the inputs have a POTCAR.spec; choose the library set with --potcar-set")
+    uses = _remote_uses(root, task_id, attempt, inputs)
     host, run_dir = cluster_host(), run_folder(task_id, attempt)
     removed = _remove_caches(inputs)
     compute.remote_run(host, f"mkdir -p {run_dir.rsplit('/', 1)[0]} && mkdir {run_dir}")
-    potcars = _stock_run_folder(host, run_dir, inputs, specs, potcar_set)
+    potcars, remote_inputs = _stock_run_folder(host, run_dir, inputs, specs, potcar_set, uses)
     script_dir = _relative(script.parent, inputs)
     output = compute.remote_run(host, f"cd {run_dir}/{script_dir} && bsub < {script.name}")
     submitted = JOB_SUBMITTED.search(output)
     if not submitted:
         raise ValueError(f"bsub did not report a job ID: {output.strip()[:200]}")
     result = {"job_id": submitted[1], "remote_dir": run_dir, "potcars": potcars}
+    if remote_inputs:
+        result["remote_inputs"] = remote_inputs
     if removed:
         result["removed_caches"] = removed
     arguments = {"script": _relative(script, inputs), "potcar_set": potcar_set} | request
@@ -262,15 +268,55 @@ def _remove_caches(inputs: Path) -> list[str]:
 
 
 def _stock_run_folder(
-    host: str, run_dir: str, inputs: Path, specs: list[Path], potcar_set: str | None
-) -> list[dict[str, Any]]:
-    """Copy the inputs and build POTCARs; on failure remove the new run folder so a retry can start."""
+    host: str,
+    run_dir: str,
+    inputs: Path,
+    specs: list[Path],
+    potcar_set: str | None,
+    uses: list[tuple[str, dict[str, Any]]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Copy the inputs, build POTCARs and copy reused parent outputs on the cluster.
+
+    On failure remove the new run folder so a retry can start.
+    """
     try:
         compute.copy_to(host, sorted(inputs.iterdir()), run_dir)
-        return [_assemble_potcar(host, run_dir, inputs, spec, potcar_set) for spec in specs]
+        potcars = [_assemble_potcar(host, run_dir, inputs, spec, potcar_set) for spec in specs]
+        return potcars, [_copy_parent_output(host, run_dir, *use) for use in uses]
     except ValueError:
         compute.remote_run(host, f"rm -r {run_dir}")
         raise
+
+
+def _remote_uses(
+    root: Path, task_id: str, attempt: int, inputs: Path
+) -> list[tuple[str, dict[str, Any]]]:
+    """Each parent output the attempt takes on the cluster, with its path there.
+
+    Refused while a parent's job has not ended, or when the inputs hold a file of the same name.
+    """
+    record = tasks.attempt_folder(root, task_id, attempt) / tasks.ATTEMPT_RECORD
+    uses = json.loads(record.read_text(encoding="utf-8")).get("remote_uses", [])
+    for use in uses:
+        if not RELATIVE_PATH.fullmatch(use["input"]) or not RELATIVE_PATH.fullmatch(use["output"]):
+            raise ValueError(f"{use} must name plain paths inside the run folders")
+        if (inputs / use["input"]).exists():
+            raise ValueError(f"the inputs already hold {use['input']}, which --use-remote fills")
+        parent = use["from_attempt"]
+        state = status(root, task_id, parent)
+        if state.get("status") == "failed":
+            raise ValueError(f"could not read the state of attempt {parent}'s job")
+        if state.get("rows") and state["rows"][0].split("|")[1] in UNFINISHED_JOB:
+            raise ValueError(f"attempt {parent}'s job has not ended; its outputs are not ready")
+    return [(f"{run_folder(task_id, use['from_attempt'])}/{use['output']}", use) for use in uses]
+
+
+def _copy_parent_output(
+    host: str, run_dir: str, source: str, use: dict[str, Any]
+) -> dict[str, Any]:
+    copy = f"cp {source} {run_dir}/{use['input']}"
+    output = compute.remote_run(host, f"cd {run_dir} && {copy} && sha256sum {use['input']}")
+    return use | {"sha256": output.split()[0]}
 
 
 def _assemble_potcar(
