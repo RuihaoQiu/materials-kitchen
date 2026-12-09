@@ -1,15 +1,6 @@
 {
   "permissions": {
     "ask": [
-      "Bash(uv run mk submit:*)",
-      "Bash(uv run mk cancel:*)",
-      "Bash(mk submit:*)",
-      "Bash(mk cancel:*)",
-      "Bash(uv run python -m materials_kitchen submit:*)",
-      "Bash(uv run python -m materials_kitchen cancel:*)",
-      "Bash(uv run mk tool-run:*)",
-      "Bash(mk tool-run:*)",
-      "Bash(uv run python -m materials_kitchen tool-run:*)"
     ]
   }
 }
