@@ -4,7 +4,42 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Materials Kitchen (MK) is a kitchen for AI agents doing computational materials science. You own the restaurant; the agents are the chefs; MK is the kitchen they cook in.
+Materials Kitchen (MK) is a kitchen for AI agents doing computational materials science, built to improve itself. An AI proposes test cases, the agents run them on a real cluster, MK records every step, and the AI fixes the kitchen or the agents' instructions from what went wrong. You approve the compute, every job, and every change that gets merged.
+
+## The improvement loop
+
+```mermaid
+flowchart LR
+  propose["1. Propose cases<br/>with checks set in advance"] --> run["2. Chefs run them<br/>on the cluster"]
+  run --> record["3. MK records<br/>every step"]
+  record --> review["4. Review against<br/>the checks"]
+  review --> fix["5. Fix the kitchen<br/>or the agents"]
+  fix --> merge["6. You merge"]
+  merge --> propose
+```
+
+1. **Propose.** The builder writes a round of cases (in [docs/cases/](docs/cases/)), each with the checks its review will be judged against, written before anything runs, and a share of the compute. You approve the round and its core-hours.
+2. **Run.** The head chef hands each case to a station chef, which plans, prepares, submits within the approved share and tastes the results.
+3. **Record.** MK logs every fetch, input, job, read on the cluster and collected file in the task's ledger, with checksums and the core-hours each job actually used. Each chef's report ends with **Kitchen feedback**: what was missing, awkward or broken.
+4. **Review.** The head chef checks each result against the checks and the outputs, not the chef's word, and writes `review.md` with findings that each name who acts: the kitchen, a chef, or you.
+5. **Fix.** Kitchen problems become code, with a test that fails before the fix. Agent problems become changes to [AGENTS.md](AGENTS.md) or a skill. Each fix goes under Done in [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md) with an **Eval** line: what a later round should see the agents do. Problems not fixed yet stay under Open.
+6. **Merge.** You review the pull requests and merge them. The next round's cases test the Eval lines.
+
+What keeps the loop honest:
+- Checks are written before the run, so a round can't grade itself afterwards.
+- MK makes no scientific choice, so a kitchen fix changes how work is run and recorded, never what the science says.
+- A report is a claim until someone other than its author has checked it against the outputs.
+- You hold the budget and the merge button.
+
+### The latest round
+
+[Round 3](docs/cases/round-3.md) ran five orders: GaAs bands, Al's equation of state with PBE and with MACE-MP, Al's thermal expansion with an EAM potential, and a literature question. It used 0.90 of the 4 approved core-hours. Three of the pre-set checks were not met, and the reviews and feedback led to seven kitchen fixes ([#47](https://github.com/RuihaoQiu/materials-kitchen/pull/47)) and a set of skill and house-rule changes ([#48](https://github.com/RuihaoQiu/materials-kitchen/pull/48)). For example, MACE-MP gave Al's bulk modulus 25 % below PBE, and the `mlip-choice` skill now warns chefs that universal potentials run soft.
+
+### Where it is heading
+
+Today the builder is a Claude Code session started by hand, and you approve each round's compute. Next is an eval runner that turns the Eval lines into end-to-end checks that can be run again after every change. This repository is the development version, where the loop runs. A user version with only the chefs and the kitchen, for running, reviewing and analysing studies, will be cut from it once the loop has matured.
+
+## Who does what
 
 [![Owner, chefs and kitchen](docs/images/kitchen-map.png)](https://ruihaoqiu.github.io/materials-kitchen/kitchen-concept.html)
 
@@ -12,7 +47,8 @@ Click the picture for the [interactive version](https://ruihaoqiu.github.io/mate
 
 | Role | Who | Decides |
 | --- | --- | --- |
-| **Owner** | You | The goal, the budget, and every job that runs |
+| **Owner** | You | The goal, the budget, every job that runs, and every change that is merged |
+| **Builder** | An AI session working on MK itself | What to test next, and how to fix what the tests found, as pull requests for you to merge |
 | **Chef** | An AI agent | Every scientific choice: sources, functional, cutoffs, potentials, protocol, whether a result is good |
 | **Kitchen** | MK | Nothing scientific. It fetches data, prepares inputs, runs approved jobs on the cluster and records every step |
 
@@ -86,13 +122,13 @@ To set things up by hand, see [install and configure](docs/CONFIGURATION.md). Ev
 ## House rules
 
 The rules every chef follows are in [AGENTS.md](AGENTS.md). Claude Code reads them through [CLAUDE.md](CLAUDE.md), and Codex reads them directly. In short:
-- No job runs without your approval.
+- No job runs, and no change is merged, without your approval.
 - Every choice has a reason and a source, or is marked "unverified".
 - Credentials never leave `.env`.
 
-## Improving the kitchen
+## Developing MK
 
-Chefs end each report with **Kitchen feedback**, and each item goes into [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md). Fixes land on a branch with a failing test first.
+The rules for fixing the kitchen are under "Improving the kitchen" in [AGENTS.md](AGENTS.md): one fix per branch, a failing test first, then:
 
 ```sh
 uv run pytest            # offline: network access is blocked in tests
