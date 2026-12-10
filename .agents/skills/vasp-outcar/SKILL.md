@@ -44,7 +44,7 @@ VASP 5 prints no exit message. Instead, compare both numbers on a step's last `t
 grep "total energy-change" OUTCAR | tail -3
 ```
 
-**Last energies (eV).** These are `free energy TOTEN` and `energy(sigma->0)` of the last finished ionic step. Lines inside the electronic loop also mention `TOTEN`, so search after this header.
+**Last energies (eV).** These are `free energy TOTEN` and `energy(sigma->0)` of the last finished ionic step. Lines inside the electronic loop also mention `TOTEN`, so search after this header. The second line also holds `energy  without entropy`; the `vasp-static` skill says when to report that one instead.
 
 ```sh
 grep -A4 "FREE ENERGIE OF THE ION-ELECTRON SYSTEM" OUTCAR | grep -E "TOTEN|sigma->0" | tail -2
