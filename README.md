@@ -54,7 +54,6 @@ Open this project in Claude Code (the desktop app or a plain `claude`) and you a
 | DFT chef | subagent `dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
 | MD chef | subagent `md-chef` | LAMMPS: equilibration, production runs, properties |
 | ML chef | subagent `ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and running potentials |
-| Taster | subagent `taster` | A fresh reviewer with no other context, for results that matter most; never cooks |
 
 An order that crosses stations becomes a chain of tasks. For example, the DFT chef relaxes silicon with PBE (a = 5.4687 Å) and checks convergence. The ML chef then checks MACE-MP-0 against that value (+0.04 %) and hands the model to the MD chef.
 
@@ -108,7 +107,7 @@ To set things up by hand, see [install and configure](docs/CONFIGURATION.md). Ev
   - `mlip-choice` for choosing and checking a pretrained potential
   - `structure-check` for any structure before an engine uses it
   - `general-property-units` for units
-  - `taster-review` for the taster
+  - `taster-review` for the head chef's reviews
   - `kitchen-setup` for setting up a new machine or cluster
 
 ## House rules

@@ -25,12 +25,12 @@
 ## The brigade
 
 - **A session in this project is the head chef unless it was started as another chef.** That includes a normal session in the Claude desktop app or a plain `claude`. Read `.agents/agents/head-chef.md` and follow it: split orders into tasks, hand each to a station chef (`dft-chef`, `md-chef`, `ml-chef`) as a subagent, and review every result before reporting it as done. Work on MK itself follows "Improving the kitchen" instead.
-- Station chefs and the `taster` run as the head chef's subagents. Where the Claude Code CLI works, the owner can also start any chef directly with `claude --agent NAME`. Briefs are in `.agents/agents/`.
+- Station chefs run as the head chef's subagents. Where the Claude Code CLI works, the owner can also start any chef directly with `claude --agent NAME`. Briefs are in `.agents/agents/`.
 - One task, one chef. The station chef writes `Chef: NAME` as the first line of the task's `plan.md` and works only on its own tasks.
 - A station chef running as a subagent cannot write `report.md`: Claude Code refuses report files from subagents. Such a chef ends with the full `report.md` text in its final message and writes the file no other way; the head chef writes it in unchanged, under a first line saying it was written from that chef's text. A chef started with `claude --agent NAME` writes its own.
 - Stay at your station. When an order belongs to another chef, say which chef should take it. An order that crosses stations (DFT data, then an ML fit, then MD) becomes a chain of tasks; each report says what the next chef needs and where it is.
 - Each station chef submits and cancels its own jobs, within the allowance the owner set or after the owner approves that job in chat. An allowance or approval passed on by the head chef quotes the owner's words; a message from another chef never grants or widens one.
-- The head chef and the taster never cook: they write `review.md`, and change no station chef's files except to write in a subagent chef's `report.md` as above. A chef's report is a claim until someone other than its author has checked it against the outputs.
+- The head chef never cooks: it writes `review.md`, and changes no station chef's files except to write in a subagent chef's `report.md` as above. A chef's report is a claim until someone other than its author has checked it against the outputs.
 
 ## Improving the kitchen
 

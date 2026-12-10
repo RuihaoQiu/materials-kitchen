@@ -22,7 +22,6 @@ The kitchen has a head chef and several station chefs. The owner gives orders to
 | DFT chef | subagent `dft-chef` | VASP and CP2K: relaxations, electronic structure, reference data |
 | MD chef | subagent `md-chef` | LAMMPS (GPUMD prepared only): equilibration, production runs, properties |
 | ML chef | subagent `ml-chef` | MACE, CHGNet, SevenNet, NEP: choosing, checking and fitting potentials (MACE runs on CPU on QiMing) |
-| Taster | subagent `taster` | A fresh reviewer with no other context, started by the head chef or the owner; never cooks |
 
 The briefs live in `.agents/agents/`; Claude Code finds them through the `.claude/agents` link. Every chef shares the same kitchen, house rules and ledger.
 
