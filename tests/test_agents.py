@@ -30,13 +30,12 @@ def frontmatter(brief: Path) -> dict[str, str | list[str]]:
     return fields
 
 
-def test_the_brigade_has_its_head_chef_station_chefs_and_taster() -> None:
+def test_the_brigade_has_its_head_chef_and_station_chefs() -> None:
     assert [brief.stem for brief in BRIEFS] == [
         "dft-chef",
         "head-chef",
         "md-chef",
         "ml-chef",
-        "taster",
     ]
 
 

@@ -82,7 +82,7 @@ Walk the checklist of each procedure skill that applies against the inputs, and 
 Write it in the task folder, in this shape, then record it with `mk attempt record TASK PATH`:
 
 ```markdown
-Taster: taster (review of CHEF's attempt N, before the run | after the run), DATE
+Reviewer: head chef (review of CHEF's attempt N, before the run | after the run), DATE
 
 # Review: TASK, attempt N
 

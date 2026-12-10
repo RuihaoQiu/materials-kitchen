@@ -76,7 +76,7 @@
   .mod:hover { border-color: var(--c); transform: translateY(-1px); }
   .mod[aria-pressed="true"] { border-color: var(--c); background: var(--panel); box-shadow: 0 0 0 3px var(--soft); }
   .mod:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-  .brigade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .brigade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .brigade .head-pick { grid-column: 1 / -1; }
   .ico {
     font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal;
@@ -207,7 +207,6 @@
         <button class="mod chef-pick" data-mod="dft"><b><span class="ico" aria-hidden="true">science</span>DFT</b></button>
         <button class="mod chef-pick" data-mod="md"><b><span class="ico" aria-hidden="true">cyclone</span>MD</b></button>
         <button class="mod chef-pick" data-mod="ml"><b><span class="ico" aria-hidden="true">neurology</span>ML</b></button>
-        <button class="mod chef-pick" data-mod="taster"><b><span class="ico" aria-hidden="true">fact_check</span>Taster</b></button>
       </div>
       <div class="shared">shared by every chef</div>
       <div class="mods">
@@ -478,28 +477,11 @@
         { h: "Runs the brigade", items: [
           ["Orders", "split into tasks, one station each; chains across stations", "per order", "info"],
           ["Approvals", "brings each job's preview to the owner; passes on the owner's words", "per job", "info"],
-          ["Results", "checks every report against the outputs; writes review.md", "per task", "ok"],
-          ["Fresh review", "starts the taster for results that matter most", "as needed", "info"]] },
+          ["Results", "checks every report against the outputs; writes review.md", "per task", "ok"]] },
         { h: "Never", items: [
           ["Cooks", "no settings, inputs, job scripts, submits or cancels", "rule", "wait"]] }
       ],
       cmd: "Open the project in Claude Code (desktop app or <code>claude</code>); the session is the head chef."
-    },
-    taster: {
-      who: "Chef", role: "chef", title: "Taster",
-      summary: "A fresh reviewer with no other context, started by the head chef or the owner. Never cooks, never submits, and changes no other chef's files.",
-      lives: ["subagent taster", ".agents/agents/taster.md"],
-      groups: [
-        { h: "Reviews", items: [
-          ["plan.md and decisions.md", "are the choices justified, with sources?", "on request", "info"],
-          ["Inputs and outputs", "do the files and results support the report?", "on request", "info"],
-          ["review.md", "written in the task, recorded in its ledger", "per review", "ok"]] },
-        { h: "Preloaded skills", items: [
-          ["taster-review", "the review itself, from scope to review.md", "skill", "ok"],
-          ["general-property-units", "numbers", "skill", "ok"],
-          ["vasp-outcar, lammps-log, ase-log", "checking claims about a run", "skill", "ok"]] }
-      ],
-      cmd: "Runs as a subagent <code>taster</code>, started by the head chef or the owner for one named task."
     },
     knowledge: {
       who: "Every chef", role: "chef", title: "Knowledge",
