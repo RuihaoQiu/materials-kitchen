@@ -85,7 +85,7 @@ A hidden-set score means little alone: the model may solve the tasks without MK.
 | 3. Agent with the kitchen | The `mk` tool and house rules; no skills or playbook rules | The value of the kitchen |
 | 4. Full MK | Chefs, skills, rules and the head chef's review | The value of the skills and rules |
 
-- **Arms 2 and 4 run first.** Arms 1 and 3 wait until that comparison shows something worth explaining.
+- **Arms 2 and 4 run first.** Arm 3 is the next point the curve of "The story" needs. Arm 1 waits until the comparison shows something worth explaining.
 - **Arms 1 to 3 run once per model,** since they do not change with MK. Arm 4 runs for each release.
 - **Arm 2 gets a short safety brief** (the queue, the time limit, no credentials in output) and nothing else from MK, because the budget rules otherwise live in `AGENTS.md`.
 - **Arm 3 may not score higher than arm 2.** The kitchen's value may show in what can be checked afterwards, not in tasks solved.
@@ -123,6 +123,31 @@ One row per version, filled as tests run. Only v0's VASPBench cells exist today.
 
 A release is better when a hidden score rises by more than the noise and VASPBench solved does not fall. It is more efficient when the single-attempt count rises or the cost per task falls with the hidden scores unchanged. If only the VASPBench numbers improve, the builder fitted the known tasks.
 
+## The story: one rising score, with the reason for each step
+
+The scoreboard is for deciding. To tell what MK achieves, one number is followed across versions, and each step carries what caused it.
+
+**The headline score** is fixed here, before anything runs, so that it is not picked for having risen: the full-success rate on our hidden MDGym LAMMPS tasks.
+- It has the most room: published agents reach 53 % on the easy LAMMPS problems and 24 to 30 % on medium and hard ones.
+- The builder has not seen the tasks.
+- **Supporting scores:** the pass rate on the hidden CompMat-Bench VASP tasks, and VASPBench solved cleanly, which is solved with no caveat and no criterion missed. v0 has 24 of 34 by the builder's count from the record: the 32 solved, less #12, #27, #28 and #33 (a caveat) and #1, #2, #4 and #20 (a small criterion missed).
+
+**The points on the curve,** all on the same tasks. Git holds every version, so earlier points can be run afterwards.
+1. Plain agent (arm 2)
+2. Agent with the kitchen (arm 3)
+3. MK v0
+4. MK at the time of the first test
+5. Each later release
+
+**The log for each step** between two points, kept in the later version's record under `docs/evals/`:
+- **What changed:** the fixes and rules merged, with their PRs.
+- **What moved:** the score, the tasks gained and the tasks lost, and the cost per task.
+- **Why:** for VASPBench, the cases by name. For the hidden tasks, only counts by kind of failure, reported by the separate session.
+
+Limits:
+- **A step that is flat or falls is shown as it is.** Most fixes since v0 were for the DFT chef, so the step from v0 to today may be flat on the headline score.
+- **Detail wears out the hidden set.** The more the builder learns about why hidden tasks failed, the less hidden they are.
+
 ## Before the first hidden run
 
 - **Version stamp:** each task records the MK commit and the skills it ran with, so a result is tied to a release.
@@ -135,5 +160,6 @@ A release is better when a hidden score rises by more than the noise and VASPBen
 - The compute and agent budget for one release test, and for the two baseline arms.
 - What "without an agent" should mean for arm 1: the model answering in one shot, as written above, or a fixed workflow with no AI.
 - Which release is the baseline for the hidden set.
+- Whether the headline score is the right one, how many of the curve's points to run (each is one pass), and whether a hidden batch is retired after a release test: opened for the story and replaced by fresh tasks.
 - Whether a release runs the full sets, as the table of the two tests assumes, and how often the small test runs.
 - Whether Quantum ESPRESSO is installed, which three other benchmarks need (DFT-Agent Bench, DFTBench, part of AutoMat).
