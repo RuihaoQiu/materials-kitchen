@@ -54,7 +54,7 @@ The briefs live in `.agents/agents/`; Claude Code finds them through the `.claud
     2/  attempt.json  inputs/  outputs/    derived_from 1, with change and reason
 ```
 
-- **Attempt.** One set of inputs to cook. Attempt 1 is created with the task. Every later attempt is a recook: it names its parent, *what* changed and *why*. Without `--from`, the parent is the latest attempt.
+- **Attempt.** One set of inputs to cook. Attempt 1 is created with the task. Every later attempt is a recook: it names its parent, *what* changed and *why*. Without `--from`, the parent is the latest attempt. Each attempt is stamped when it is created with the MK commit, whether the checkout had uncommitted changes, and a checksum of the house rules, chef briefs and skills (`AGENTS.md` and `.agents/`), so a result can be tied to a release. `mk task show` lists the stamp as `kitchen`.
 - **Ledger.** Each command run with `--task` appends one line: the time, action, attempt, safe arguments, input and output files with SHA-256 checksums, and any reported result. Files the chef writes itself, such as an INCAR, KPOINTS or a script in `code/`, enter the ledger through `mk attempt record`. Lines are never rewritten. Query-string values and parameters whose names look secret (key, token, secret, password, signature) are kept out of it.
 - **Facts versus judgement.** The ledger and attempt records hold facts. The chef's reasoning goes into `decisions.md` and each attempt's `reason`. Reading `mk task show` together with `decisions.md` shows what was cooked, from which sources, and why each change was made.
 
