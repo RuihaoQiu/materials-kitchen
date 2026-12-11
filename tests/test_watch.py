@@ -1,6 +1,7 @@
 """The live page's server: local, read-only, and limited to the kitchen's tasks."""
 
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -38,7 +39,9 @@ def status_of(request: urllib.request.Request) -> int:
 
 
 def test_the_page_and_its_parts_are_served(address: str) -> None:
-    assert b"page.js" in get(address) and get(f"{address}/page.js") and get(f"{address}/page.css")
+    page = get(address).decode()
+    parts = re.findall(r'(?:src|href)="([a-z]+\.(?:js|css))"', page)
+    assert len(parts) == 3 and all(get(f"{address}/{part}") for part in parts)
 
 
 def test_a_task_is_served_as_json(address: str) -> None:

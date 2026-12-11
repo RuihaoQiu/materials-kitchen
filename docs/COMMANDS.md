@@ -75,7 +75,34 @@ Scaffolds need scientific settings and compatible libraries before use. `inspect
 uv run mk watch                                              # http://localhost:8717/, Ctrl-C stops it
 ```
 
-`mk watch` serves a page that follows every task while the chefs work: the step each attempt has reached, its plan, where the structure came from, the input files and the reason for each change, the queues it could choose from, the resources chosen, estimated and used, the job's progress and time left, the outputs, the verdict, and the attempts that failed. It updates by itself every few seconds. The page is view only and reads what is already on record, so it costs the chefs nothing; you keep giving orders in the chat. It never contacts the cluster: the job's state and progress are those of the chef's last `mk status`, and the page says when that was. Time left follows the job's own pace once it has finished a step, and the chef's estimate before that. It answers only this computer, and never shows a POTCAR. In the Claude desktop app, ask for the "live page" to open it beside the chat.
+`mk watch` serves a page that follows every task while the chefs work: the step each attempt has reached, its plan, where the structure came from, the input files and the reason for each change, the queues it could choose from, the resources chosen, estimated and used, the job's progress and time left, the outputs, the result with its plots and how it was analysed, the verdict, and the attempts that failed. It updates by itself every few seconds. The page is view only and reads what is already on record, so it costs the chefs nothing; you keep giving orders in the chat. It never contacts the cluster: the job's state and progress are those of the chef's last `mk status`, and the page says when that was. Time left follows the job's own pace once it has finished a step, and the chef's estimate before that. It answers only this computer, and never shows a POTCAR. In the Claude desktop app, ask for the "live page" to open it beside the chat.
+
+### The result file
+
+`mk attempt result TASK FILE` takes a JSON file inside the task, best written by the analysis script itself:
+
+```json
+{
+  "method": "Third-order Birch-Murnaghan fit of TOTEN at 9 volumes",
+  "scripts": ["code/fit_eos.py"],
+  "values": [
+    {"name": "a0", "value": 4.0396, "unit": "Å", "uncertainty": 0.0002,
+     "reference": {"value": 4.0389, "source": "Materials Project mp-134"}}
+  ],
+  "checks": [
+    {"name": "k 28 against k 40", "value": 0.12, "limit": "≤ 0.5", "unit": "meV/atom", "passed": true}
+  ],
+  "plots": [
+    {"title": "Energy against volume", "x": "Volume (Å³/atom)", "y": "Energy (eV/atom)",
+     "series": [
+       {"name": "VASP", "points": [[15.48, -3.7288], [16.47, -3.7453], [17.46, -3.7326]]},
+       {"name": "Fit", "style": "line", "points": [[15.48, -3.7288], [16.47, -3.7453], [17.46, -3.7326]]}
+     ]}
+  ]
+}
+```
+
+`scripts` are paths from the task's folder. `uncertainty`, `reference`, a check's `unit` and `plots` may be left out; `scripts` and `checks` may be empty lists; a number without a unit has `"unit": ""`. A plot holds at most three series, each drawn as `points` (the default) or a `line`; a `null` point breaks a line, so one series can hold all the bands of one spin. The file is at most 1 MiB.
 
 ## Cook on the cluster
 
@@ -131,6 +158,7 @@ In zsh, an unquoted `$files` holding space-separated names stays one argument, s
 | `mk potcar-info TASK SET ELEMENT...` | Grep only the `TITEL` and `ENMAX` lines of the named library POTCARs on the cluster, to choose a variant and ENCUT before submitting; recorded in the ledger. Nothing else of a POTCAR is read |
 | `mk tool-run TASK TOOL [--input LINE]... FILE...` | Run a helper tool listed as `REMOTE_TOOL_<NAME>` on copies of task files in `runs/TASK/tools/N-TOOL/`; POTCARs it wrote are deleted there (TITEL kept), other new files come back to `code/tool-runs/N-TOOL/` with checksums. Listing the tool is the owner's approval |
 | `mk collect TASK FILE...` | Copy named files from the run folder into the attempt's `outputs/`, with checksums. A name with `*` (`'eos-*/OUTCAR'`, quoted) is expanded in the run folder and the matches are logged; an LSF job report among them records the job's actual use |
+| `mk attempt result TASK FILE [--attempt N]` | Keep the attempt's result from a JSON file the chef's analysis wrote: key numbers, checks, plots and method (format below). MK checks the form, not the science; a later result replaces the one shown |
 | `mk attempt outcome TASK passed\|failed --note TEXT [--attempt N]` | Record the chef's verdict on an attempt against the plan's criteria; a later verdict is shown, the earlier kept. `passed` means the result can be trusted; a method that misses its reference is a finding for the note |
 | `mk prepare ENGINE INPUT (NEW_DIR \| --task ID) [--record ID] [--format FMT] [--derived-from BUNDLE] [--replace]` | Write a structure and draft input scaffold from a structure file or a saved bundle; `structure` as ENGINE writes only `structure.extxyz`, for a Python or ASE script |
 | `mk inspect-output ENGINE FILE` / `inspect-nep FILE` | Inspect output markers / a NEP model header |

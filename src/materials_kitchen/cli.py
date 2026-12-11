@@ -21,6 +21,7 @@ from materials_kitchen import (
     estimates,
     pinned,
     potcars,
+    results,
     sources,
     storage,
     structures,
@@ -176,6 +177,13 @@ def handle_attempt_estimate(args: argparse.Namespace) -> dict[str, Any]:
         progress=args.progress,
     )
     return {"task": args.task, "attempt": attempt, "estimate": estimate}
+
+
+def handle_attempt_result(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+    result = results.record_result(root, args.task, attempt, args.file)
+    return {"task": args.task, "attempt": attempt, "recorded": sorted(result)}
 
 
 def handle_attempt_compare(args: argparse.Namespace) -> dict[str, Any]:
@@ -581,6 +589,13 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     correct.add_argument("--reason")
     correct.set_defaults(handler=handle_attempt_correct)
     _add_estimate_parser(attempt_commands)
+    result = attempt_commands.add_parser(
+        "result", help="record key numbers, checks, plots and method from a JSON file you wrote"
+    )
+    result.add_argument("task")
+    result.add_argument("file", type=Path, help="JSON file in the task (see docs/COMMANDS.md)")
+    result.add_argument("--attempt", type=int, help="attempt it belongs to (default: latest)")
+    result.set_defaults(handler=handle_attempt_result)
     outcome = attempt_commands.add_parser(
         "outcome", help="record your verdict on an attempt against the plan's criteria"
     )

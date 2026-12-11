@@ -17,6 +17,7 @@ DEFAULT_PORT = 8717
 PAGE_FOLDER = DATA_DIR / "watch"
 PAGE_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/chart.js": ("chart.js", "text/javascript; charset=utf-8"),
     "/page.js": ("page.js", "text/javascript; charset=utf-8"),
     "/page.css": ("page.css", "text/css; charset=utf-8"),
 }

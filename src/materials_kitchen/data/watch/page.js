@@ -131,7 +131,8 @@ function note(view, name, title) {
 function file(view, attempt, kind, entry) {
   const copies = entry.copies > 1 ? `, the same in ${entry.copies} folders` : "";
   const key = `${view.task}/${attempt.number}/${kind}/${entry.path}`;
-  return fold(key, `${entry.path} (${size(entry.bytes)}${copies})`, () => {
+  const details = entry.bytes === undefined ? "" : ` (${size(entry.bytes)}${copies})`;
+  return fold(key, `${entry.path}${details}`, () => {
     const body = el("pre", {}, fileTexts.get(key) ?? "Loading…");
     const query = new URLSearchParams({ attempt: attempt.number, kind, path: entry.path });
     ask(`/api/tasks/${encodeURIComponent(view.task)}/file?${query}`)
@@ -169,8 +170,7 @@ function queueTable(preview) {
     const cells = [name, row.free_cores, `${row.idle_nodes} of ${row.nodes}`, row.pending_jobs, limit];
     return el("tr", {}, cells.map((cell) => el("td", {}, cell)));
   });
-  const header = el("tr", {}, head.map((name) => el("th", {}, name)));
-  return el("div", { class: "table" }, el("table", {}, header, rows));
+  return grid(head, rows);
 }
 
 function resources(view, attempt) {
@@ -202,13 +202,57 @@ function run({ job, usage, estimate, status, expected_end: end }) {
   ];
 }
 
+const grid = (head, rows) => el("div", { class: "table" }, el("table", {},
+  el("tr", {}, head.map((name) => el("th", {}, name))), rows));
+
+function keyNumbers({ values }) {
+  const compared = values.some((one) => one.reference);
+  const rows = values.map((one) => {
+    const spread = one.uncertainty === undefined ? "" : ` ± ${one.uncertainty}`;
+    const reference = one.reference ? `${one.reference.value} ${one.unit} (${one.reference.source})` : "";
+    return el("tr", {}, el("td", {}, one.name), el("td", { class: "number" }, el("strong", {}, `${one.value}${spread} ${one.unit}`)),
+      compared ? el("td", {}, reference) : null);
+  });
+  return grid(["Quantity", "Result", ...(compared ? ["Compared with"] : [])], rows);
+}
+
+function checkTable(checks) {
+  const rows = checks.map((one) => el("tr", {},
+    el("td", {}, one.name), el("td", { class: "number" }, `${one.value} ${one.unit ?? ""}`), el("td", {}, `${one.limit} ${one.unit ?? ""}`),
+    el("td", {}, el("strong", { class: one.passed ? "good" : "bad" }, one.passed ? "✓ Passed" : "✕ Failed"))));
+  return grid(["Check", "Value", "Limit", ""], rows);
+}
+
+function results(view, attempt) {
+  const { estimate, result, outputs } = attempt;
+  const key = `${view.task}/${attempt.number}`;
+  return [
+    estimate && line("Expected: ", estimate.expect),
+    result && keyNumbers(result),
+    ...(result?.plots ?? []).map((plot, index) => chart(plot, `${key}/plot-${index}`)),
+    ...(outputs.length ? files(view, attempt, "outputs") : [soft("No outputs collected yet.")]),
+  ];
+}
+
+function analysis(view, attempt) {
+  const { outcome, result } = attempt;
+  const passed = outcome?.verdict === "passed";
+  return [
+    result && line(el("strong", {}, "Method: "), result.method),
+    result?.checks.length ? checkTable(result.checks) : null,
+    ...(result?.scripts ?? []).map((path) => file(view, attempt, "scripts", { path, copies: 1 })),
+    outcome ? line(el("strong", { class: passed ? "good" : "bad" }, passed ? "Passed. " : "Failed. "), ...inline(outcome.note))
+      : soft("Not judged yet."),
+    note(view, "report.md", "Report"),
+  ];
+}
+
 function timeLeft(end) {
   const seconds = (new Date(end) - Date.now()) / 1000;
   return seconds > 0 ? `About ${duration(seconds)}` : `${duration(-seconds)} over`;
 }
 
 function steps(view, attempt) {
-  const { estimate, outcome } = attempt;
   const parent = attempt.derived_from;
   return [
     ["Plan", [
@@ -226,15 +270,8 @@ function steps(view, attempt) {
     ]],
     ["Resources", resources(view, attempt)],
     ["Run", run(attempt)],
-    ["Results", [
-      estimate && line("Expected: ", estimate.expect),
-      ...(attempt.outputs.length ? files(view, attempt, "outputs") : [soft("No outputs collected yet.")]),
-    ]],
-    ["Analysis", outcome
-      ? [line(el("strong", { class: outcome.verdict === "passed" ? "good" : "bad" },
-            outcome.verdict === "passed" ? "Passed. " : "Failed. "), ...inline(outcome.note)),
-          note(view, "report.md", "Report")]
-      : [soft("Not judged yet."), note(view, "report.md", "Report")]],
+    ["Results", results(view, attempt)],
+    ["Analysis", analysis(view, attempt)],
   ];
 }
 
