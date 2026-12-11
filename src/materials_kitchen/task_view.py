@@ -4,10 +4,11 @@ Everything here is a fact already on record; the kitchen adds no scientific judg
 """
 
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from materials_kitchen import tasks
+from materials_kitchen import cooking, estimates, tasks
 
 TEXT_LIMIT_BYTES = 64 * 1024
 FILE_KINDS = ("inputs", "outputs")
@@ -22,6 +23,10 @@ STAGE_OF_ACTION = dict.fromkeys(PREPARING, "preparing") | {
     "outcome": "judged",
 }
 PLANNING = "planning"
+RUNNING = "running"
+# A job the scheduler no longer knows has ended too, so any other state means "ended".
+STAGE_OF_JOB = dict.fromkeys(cooking.UNFINISHED_JOB, "waiting") | {cooking.RUNNING_JOB: RUNNING}
+KILLED_JOB = "EXIT"
 FAILED = "failed"
 
 
@@ -71,7 +76,7 @@ def _row(root: Path, task_id: str) -> dict[str, Any]:
     folder = tasks.task_folder(root, task_id)
     entries = tasks.ledger_entries(root, task_id)
     record = json.loads((folder / tasks.TASK_RECORD).read_text(encoding="utf-8"))
-    stage = _stage(entries, tasks.attempt_numbers(root, task_id)[-1])
+    stage = _stage(root, task_id, tasks.attempt_numbers(root, task_id)[-1], entries)
     if stage == "judged" and _is_written(folder, "report.md"):
         stage = "finished"
     return {
@@ -83,7 +88,7 @@ def _row(root: Path, task_id: str) -> dict[str, Any]:
     }
 
 
-def _stage(entries: list[dict[str, Any]], attempt: int) -> str:
+def _stage(root: Path, task_id: str, attempt: int, entries: list[dict[str, Any]]) -> str:
     """Where an attempt stands: the furthest its record has come since it was last prepared."""
     stage = PLANNING
     for entry in entries:
@@ -93,6 +98,9 @@ def _stage(entries: list[dict[str, Any]], attempt: int) -> str:
         # Notes and scripts are also recorded after a job is sent; that is not preparing again.
         if reached != "preparing" or stage == PLANNING:
             stage = reached
+    status = estimates.last_status(root, task_id, attempt)
+    if stage == RUNNING and status:
+        return STAGE_OF_JOB.get(status["state"], "ended")
     return stage
 
 
@@ -103,23 +111,40 @@ def _attempt(
     record = json.loads((folder / tasks.ATTEMPT_RECORD).read_text(encoding="utf-8"))
     own = [entry for entry in entries if entry["attempt"] == number]
     outcomes = record.get("outcomes", [])
+    estimate, status = _last(own, "estimate"), estimates.last_status(root, task_id, number)
     return {
         "number": number,
         "derived_from": record["derived_from"],
         "change": record["change"],
         "reason": record["reason"],
         "created_at": record["created_at"],
-        "stage": _stage(entries, number),
+        "stage": _stage(root, task_id, number, entries),
         "outcome": outcomes[-1] if outcomes else None,
         "sources": [
             _fact(entry) | {"attempt": number} for entry in own if entry["action"] == "source"
         ],
+        "preview": _last(own, "preview"),
+        "estimate": estimate,
         "job": _last(own, "submit"),
+        "status": status,
+        "expected_end": _expected_end(estimate, status),
         "usage": _last(own, "usage"),
         "history": [{"time": entry["time"], "action": entry["action"]} for entry in own],
         "inputs": _distinct_files(root, folder / "inputs"),
         "outputs": _files(folder / "outputs"),
     }
+
+
+def _expected_end(estimate: dict[str, Any] | None, status: dict[str, Any] | None) -> str | None:
+    """When a running job should end: at its own pace once it has progress, else as estimated."""
+    if not estimate or not status or status["state"] != cooking.RUNNING_JOB:
+        return None
+    elapsed = status["run_seconds"] or 0
+    seconds = estimate["minutes"] * cooking.SECONDS_PER_MINUTE
+    if status["done"]:
+        seconds = elapsed * max(estimate["steps"] / status["done"], 1)
+    left = timedelta(seconds=seconds - elapsed)
+    return (datetime.fromisoformat(status["checked_at"]) + left).isoformat()
 
 
 def _add_inherited_sources(shown: list[dict[str, Any]]) -> None:
@@ -163,16 +188,23 @@ def _distinct_files(root: Path, folder: Path) -> list[dict[str, Any]]:
 
 
 def _problems(shown: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    failed = [a for a in shown if a["outcome"] and a["outcome"]["verdict"] == FAILED]
     followed_up = {attempt["derived_from"] for attempt in shown}
     return [
-        {
-            "attempt": attempt["number"],
-            "text": attempt["outcome"]["note"],
-            "followed_up": attempt["number"] in followed_up,
-        }
-        for attempt in failed
+        {"attempt": a["number"], "text": text, "followed_up": a["number"] in followed_up}
+        for a in shown
+        if (text := _problem(a))
     ]
+
+
+def _problem(attempt: dict[str, Any]) -> str | None:
+    """Why an attempt went wrong: the chef's verdict, or the job's end until there is one."""
+    if attempt["outcome"]:
+        return attempt["outcome"]["note"] if attempt["outcome"]["verdict"] == FAILED else None
+    ended_badly = attempt["status"] and attempt["status"]["state"] == KILLED_JOB
+    if ended_badly and attempt["stage"] != "cancelled":
+        job_id = attempt["job"]["job_id"]
+        return f"Job {job_id} ended with {KILLED_JOB}: it failed, was killed or ran out of time."
+    return None
 
 
 def _notes(folder: Path) -> list[str]:

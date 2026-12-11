@@ -18,6 +18,7 @@ from materials_kitchen import (
     config,
     cooking,
     engines,
+    estimates,
     pinned,
     potcars,
     sources,
@@ -159,6 +160,22 @@ def handle_attempt_outcome(args: argparse.Namespace) -> dict[str, Any]:
     attempt = tasks.resolve_attempt(root, args.task, args.attempt)
     outcome = attempts.record_outcome(root, args.task, attempt, args.verdict, args.note)
     return {"task": args.task, "attempt": attempt, "outcome": outcome}
+
+
+def handle_attempt_estimate(args: argparse.Namespace) -> dict[str, Any]:
+    root = storage.ensure_layout()
+    attempt = tasks.resolve_attempt(root, args.task, args.attempt)
+    estimate = estimates.record_estimate(
+        root,
+        args.task,
+        attempt,
+        minutes=args.minutes,
+        basis=args.basis,
+        expect=args.expect,
+        steps=args.steps,
+        progress=args.progress,
+    )
+    return {"task": args.task, "attempt": attempt, "estimate": estimate}
 
 
 def handle_attempt_compare(args: argparse.Namespace) -> dict[str, Any]:
@@ -563,6 +580,7 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     correct.add_argument("--change")
     correct.add_argument("--reason")
     correct.set_defaults(handler=handle_attempt_correct)
+    _add_estimate_parser(attempt_commands)
     outcome = attempt_commands.add_parser(
         "outcome", help="record your verdict on an attempt against the plan's criteria"
     )
@@ -598,6 +616,25 @@ def _add_task_parsers(commands: argparse._SubParsersAction) -> None:
     add.add_argument("name", help="path inside the attempt's inputs, e.g. lammps/Cu.eam.alloy")
     add.add_argument("--attempt", type=int, help="attempt to add to (default: latest)")
     add.set_defaults(handler=handle_attempt_add)
+
+
+def _add_estimate_parser(attempt_commands: argparse._SubParsersAction) -> None:
+    estimate = attempt_commands.add_parser(
+        "estimate", help="record what you expect of a job before it runs: time, basis and result"
+    )
+    estimate.add_argument("task")
+    estimate.add_argument("--minutes", type=float, required=True, help="expected run time")
+    estimate.add_argument("--basis", required=True, help="what the time rests on, or 'unverified'")
+    estimate.add_argument("--expect", required=True, help="the result you expect, with units")
+    estimate.add_argument("--steps", type=int, help="how many steps or runs the job has in total")
+    estimate.add_argument(
+        "--progress",
+        metavar="COMMAND",
+        help="a read whose output lines start with the number of steps done, "
+        "e.g. \"grep -rch --include=OUTCAR 'General timing' vasp\"",
+    )
+    estimate.add_argument("--attempt", type=int, help="attempt to estimate (default: latest)")
+    estimate.set_defaults(handler=handle_attempt_estimate)
 
 
 def _add_task_options(parser: argparse.ArgumentParser) -> None:

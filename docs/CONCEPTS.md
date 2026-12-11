@@ -33,7 +33,7 @@ The briefs live in `.agents/agents/`; Claude Code finds them through the `.claud
 | Fetch from sources | Sources | `mk source ID … --save --task ID` |
 | Prepare | Prep station | `mk prepare ENGINE BUNDLE --task ID` (or a file with `--derived-from BUNDLE`), `mk attempt add` for other saved files, then `mk attempt record ID PATH...` for the files the chef writes |
 | Choose a device | Appliances | `mk inventory`, `mk remote-inventory` |
-| Cook | Remote engines | `mk queues`, `mk preview TASK SCRIPT`, then `mk submit TASK SCRIPT` (LSF; within the compute allowance the owner sets) |
+| Cook | Remote engines | `mk queues`, `mk attempt estimate TASK …`, `mk preview TASK SCRIPT`, then `mk submit TASK SCRIPT` (LSF; within the compute allowance the owner sets) |
 | Watch the pot | Scheduler | `mk status TASK`, `mk cancel TASK` |
 | Taste | Output inspection | `mk collect TASK FILE...` (with the job report, so the actual use is recorded), `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar`, `lammps-log` or `ase-log` skill; then `mk attempt outcome TASK passed\|failed --note` |
 | Change something and recook | A new attempt, starting from the last one's inputs | `mk attempt new ID --change "…" --reason "…" [--use vasp/POSCAR=vasp/CONTCAR] [--use-remote vasp/CHGCAR=vasp/CHGCAR]`; `mk attempt compare ID A B` shows what differs |

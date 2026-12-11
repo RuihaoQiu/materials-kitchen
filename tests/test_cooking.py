@@ -272,15 +272,13 @@ def test_queues_lists_free_capacity_per_queue(kitchen) -> None:
     }
 
 
-def test_preview_shows_the_request_and_its_queue_without_changing_anything(kitchen) -> None:
+def test_preview_shows_the_request_and_its_queue_and_sends_nothing(kitchen) -> None:
     root, inputs = kitchen
     cluster = FakeCluster()
-    before = tasks.ledger_entries(root, TASK)
     with patch.object(compute.subprocess, "run", side_effect=cluster):
         preview = cooking.preview(root, TASK, 1, job_script(inputs))
     assert (preview["core_hours"], preview["queue_now"]["idle_nodes"]) == (48, 171)
     assert not any("mkdir" in line or "bsub" in line for line in cluster.remote_lines())
-    assert tasks.ledger_entries(root, TASK) == before
 
 
 def test_preview_warns_when_wall_time_exceeds_the_queue_limit(kitchen) -> None:
