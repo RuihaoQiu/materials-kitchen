@@ -150,7 +150,7 @@ Limits:
 
 ## Before the first hidden run
 
-- **Version stamp:** each task records the MK commit and the skills it ran with, so a result is tied to a release.
+- **Version stamp:** done. Each attempt records the MK commit, whether the checkout had uncommitted changes, and a checksum of `AGENTS.md` and `.agents/`; `mk task show` lists it as `kitchen`. Tasks from before this have no stamp.
 - **MDGym's files:** where they are and under what licence. The paper says they are released; this was not checked.
 - **MDGym's time budget on a cluster with a queue:** whether waiting in the queue counts against it is not settled.
 - **A way to start the separate session.** The command-line login has not worked for the owner, so this may be a second desktop session.

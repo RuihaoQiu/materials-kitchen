@@ -11,7 +11,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from materials_kitchen import storage
+from materials_kitchen import storage, version_stamp
+from materials_kitchen.paths import PROJECT_ROOT
 
 TASK_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}")
 TASK_RECORD = "task.json"
@@ -260,8 +261,11 @@ def _write_attempt(
     for name in ATTEMPT_FOLDERS:
         (folder / name).mkdir()
     details = {"number": number, "derived_from": derived_from, "change": change, "reason": reason}
-    storage.write_json(folder / ATTEMPT_RECORD, details | {"created_at": storage.utc_now()})
-    record(root, task_id, number, "attempt", arguments=details)
+    kitchen = {"kitchen": version_stamp.version_stamp(PROJECT_ROOT)}
+    storage.write_json(
+        folder / ATTEMPT_RECORD, details | {"created_at": storage.utc_now()} | kitchen
+    )
+    record(root, task_id, number, "attempt", arguments=details, result=kitchen)
 
 
 def _display_path(root: Path, path: Path) -> str:
