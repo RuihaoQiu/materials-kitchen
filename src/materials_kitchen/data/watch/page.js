@@ -4,7 +4,9 @@ const REFRESH_MS = 3000;
 const STAGES = {
   planning: "Planning",
   preparing: "Preparing the input",
-  running: "Job sent, not collected yet",
+  waiting: "Waiting in the queue",
+  running: "Job running",
+  ended: "Job ended, not collected yet",
   analysing: "Reading the results",
   cancelled: "Job cancelled",
   judged: "Judged, report not written",
@@ -12,7 +14,8 @@ const STAGES = {
 };
 // How far along the steps each stage is: the index of the step being worked on.
 const STEP_OF_STAGE = {
-  planning: 0, preparing: 2, running: 4, cancelled: 4, analysing: 5, judged: 7, finished: 7,
+  planning: 0, preparing: 2, waiting: 4, running: 4, cancelled: 4, ended: 5, analysing: 5,
+  judged: 7, finished: 7,
 };
 const ACTIONS_SHOWN = 12;
 
@@ -35,6 +38,8 @@ function el(tag, attributes = {}, ...children) {
 }
 
 const when = (time) => new Date(time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+const clock = (time) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 function duration(seconds) {
   if (seconds < 60) return `${Math.round(seconds)} s`;
@@ -154,8 +159,56 @@ function files(view, attempt, kind) {
 const line = (...children) => el("p", {}, children);
 const soft = (text) => el("p", { class: "soft" }, text);
 
+// The queues the chef could choose from when it last previewed the job, its choice marked.
+function queueTable(preview) {
+  const head = ["Queue", "Free cores", "Idle nodes", "Waiting jobs", "Longest run"];
+  const rows = preview.queues.map((row) => {
+    const chosen = row.queue === preview.queue;
+    const name = chosen ? el("strong", {}, `${row.queue} (chosen)`) : row.queue;
+    const limit = row.run_limit_hours ? `${row.run_limit_hours} h` : "no limit";
+    const cells = [name, row.free_cores, `${row.idle_nodes} of ${row.nodes}`, row.pending_jobs, limit];
+    return el("tr", {}, cells.map((cell) => el("td", {}, cell)));
+  });
+  const header = el("tr", {}, head.map((name) => el("th", {}, name)));
+  return el("div", { class: "table" }, el("table", {}, header, rows));
+}
+
+function resources(view, attempt) {
+  const { job, preview, estimate } = attempt;
+  const chosen = job ?? preview;
+  const hours = chosen && estimate ? `, ${((chosen.cores * estimate.minutes) / 60).toFixed(2)} core-hours` : "";
+  return [
+    chosen ? line(job ? "Chosen: " : "Proposed: ",
+        el("strong", {}, `${chosen.queue}, ${chosen.cores} cores, at most ${duration(chosen.wall_minutes * 60)}`),
+        ` (up to ${chosen.core_hours} core-hours)`)
+      : soft("Nothing chosen yet."),
+    estimate ? line("Estimate: ", el("strong", {}, `about ${duration(estimate.minutes * 60)}${hours}`), `. Based on: ${estimate.basis}`)
+      : chosen ? soft("No estimate on record.") : null,
+    ...(preview?.warnings ?? []).filter((warning) => !estimate || !warning.startsWith("no estimate"))
+      .map((warning) => line(el("span", { class: "bad" }, "Warning: "), warning)),
+    preview ? fold(`${view.task}/${attempt.number}/queues`, `Queues to choose from, ${when(preview.time)}`, () => queueTable(preview)) : null,
+  ];
+}
+
+function run({ job, usage, estimate, status, expected_end: end }) {
+  if (!job) return [soft("No job sent.")];
+  const pace = status?.done ? "at the job's pace so far" : "from the estimate";
+  return [
+    line(`Job ${job.job_id}, sent ${when(job.time)}.`),
+    status?.done != null ? line(el("strong", {}, `${status.done} of ${estimate.steps} steps done`)) : null,
+    end ? line("Should end about ", el("strong", {}, clock(end)), ` (${pace}; checked ${clock(status.checked_at)}).`) : null,
+    usage ? line("Ran ", el("strong", {}, duration(usage.run_seconds)), ` and used ${usage.core_hours_used} core-hours`,
+        estimate ? `; the estimate was ${duration(estimate.minutes * 60)}.` : ".") : null,
+  ];
+}
+
+function timeLeft(end) {
+  const seconds = (new Date(end) - Date.now()) / 1000;
+  return seconds > 0 ? `About ${duration(seconds)}` : `${duration(-seconds)} over`;
+}
+
 function steps(view, attempt) {
-  const { job, usage, outcome } = attempt;
+  const { estimate, outcome } = attempt;
   const parent = attempt.derived_from;
   return [
     ["Plan", [
@@ -171,15 +224,12 @@ function steps(view, attempt) {
       ...(attempt.inputs.length ? files(view, attempt, "inputs") : [soft("No files yet.")]),
       note(view, "decisions.md", "Reason for each setting"),
     ]],
-    ["Resources", job
-      ? [line("Chosen: ", el("strong", {}, `${job.queue}, ${job.cores} cores, at most ${duration(job.wall_minutes * 60)}`),
-          ` (up to ${job.core_hours} core-hours)`)]
-      : [soft("Nothing chosen yet.")]],
-    ["Run", job
-      ? [line(`Job ${job.job_id}, sent ${when(job.time)}.`),
-          usage && line("Ran ", el("strong", {}, duration(usage.run_seconds)), ` and used ${usage.core_hours_used} core-hours.`)]
-      : [soft("No job sent.")]],
-    ["Results", attempt.outputs.length ? files(view, attempt, "outputs") : [soft("No outputs collected yet.")]],
+    ["Resources", resources(view, attempt)],
+    ["Run", run(attempt)],
+    ["Results", [
+      estimate && line("Expected: ", estimate.expect),
+      ...(attempt.outputs.length ? files(view, attempt, "outputs") : [soft("No outputs collected yet.")]),
+    ]],
     ["Analysis", outcome
       ? [line(el("strong", { class: outcome.verdict === "passed" ? "good" : "bad" },
             outcome.verdict === "passed" ? "Passed. " : "Failed. "), ...inline(outcome.note)),
@@ -217,6 +267,7 @@ function showTask(view) {
     showTask(view);
   };
   const open = view.problems.filter((problem) => !problem.followed_up).length;
+  const end = attempts[attempts.length - 1].expected_end;
   const recent = attempt.history.slice(-ACTIONS_SHOWN).reverse();
   document.title = `${view.task} – Materials Kitchen`;
   main.replaceChildren(
@@ -225,7 +276,8 @@ function showTask(view) {
     el("p", { class: "soft" }, view.goal),
     el("div", { class: "facts" },
       fact("Now", STAGES[view.stage]),
-      fact("Last action", when(view.updated_at)),
+      end ? el("div", { class: "fact" }, el("span", {}, "Time left"), el("strong", { "data-end": end }, timeLeft(end)))
+        : fact("Last action", when(view.updated_at)),
       fact("Core-hours used", String(view.core_hours_used)),
       fact("Problems", view.problems.length ? `${view.problems.length}, ${open} open` : "None")),
     ...[problems(view)].filter(Boolean),
@@ -263,6 +315,7 @@ async function refresh() {
     const shown = JSON.stringify(answer);
     if (shown !== lastShown) (task ? showTask : showList)(answer);
     lastShown = shown;
+    for (const node of document.querySelectorAll("[data-end]")) node.textContent = timeLeft(node.dataset.end);
     connection.textContent = "Live";
   } catch (error) {
     connection.textContent = error instanceof TypeError ? "Not connected. Is mk watch running?" : error.message;

@@ -14,18 +14,18 @@ import time
 from pathlib import Path
 from typing import Any
 
-from materials_kitchen import compute, config, tasks
+from materials_kitchen import compute, config, estimates, tasks
+from materials_kitchen.remote_reads import check_read
 
 JOB_SUBMITTED = re.compile(r"Job <([0-9]+)> is submitted")
 RELATIVE_PATH = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(?:/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*")
+# LSF writes a job's run time as "143 second(s)".
+RUN_SECONDS = re.compile(r"\s*([0-9]+)")
 WALL_TIME = re.compile(r"(?:([0-9]+):)?([0-9]+)")
 REQUIRED_OPTIONS = ("-q", "-n", "-W")
-# Programs that only read; a read runs one of them, unpiped, inside the attempt's run folder.
-READ_PROGRAMS = ("grep", "tail", "head", "wc", "ls", "sha256sum")
-# An absolute or home path, also after an option (-f/etc/x, --file=/etc/x), or a .. segment.
-OUTSIDE_RUN = re.compile(r"^(?:-[A-Za-z]*)?[/~]|=[/~]|(?:^|/)\.\.(?:/|$)")
 POTCAR_SPEC = "POTCAR.spec"
 # LSF states of a job that has not ended; its outputs are not ready to reuse.
+RUNNING_JOB = "RUN"
 UNFINISHED_JOB = ("PEND", "RUN", "PSUSP", "USUSP", "SSUSP")
 # Left by a compile check or Finder; never inputs, so submit removes them before copying.
 CACHE_FOLDERS = ("__pycache__",)
@@ -103,14 +103,43 @@ def status(
     """
     job_id = _job_id(root, task_id, attempt)
     if wait_minutes is None:
-        return _job_state(job_id)
+        checked = _job_state(job_id)
+        _keep_status(root, task_id, attempt, checked)
+        return checked
     checked = _read_job_state(job_id)
+    _keep_status(root, task_id, attempt, checked)
     for _ in range(wait_minutes * SECONDS_PER_MINUTE // WAIT_POLL_SECONDS):
         if _has_ended(checked):
             break
         time.sleep(WAIT_POLL_SECONDS)
         checked = _read_job_state(job_id)
+        _keep_status(root, task_id, attempt, checked)
     return checked | {"ended": _has_ended(checked)}
+
+
+def _keep_status(root: Path, task_id: str, attempt: int, checked: dict[str, Any]) -> None:
+    """Leave the job's state, run time and progress where the live page finds them."""
+    if checked.get("status") == "failed":
+        return
+    done = None
+    if checked["state"] == RUNNING_JOB:
+        done = _count_progress(root, task_id, attempt)
+    seconds = checked["run_seconds"]
+    known = {"state": checked["state"], "run_seconds": seconds, "done": done}
+    estimates.save_status(root, task_id, attempt, known)
+
+
+def _count_progress(root: Path, task_id: str, attempt: int) -> int | None:
+    """Run the progress command the chef saved with the estimate, if there is one."""
+    estimate = estimates.latest_estimate(root, task_id, attempt)
+    if not estimate or not estimate["progress"]:
+        return None
+    command = shlex.join(shlex.split(estimate["progress"]))
+    line = f"cd {run_folder(task_id, attempt)} && {command}"
+    try:
+        return estimates.count_done(compute.remote_result(cluster_host(), line).stdout)
+    except ValueError:  # ssh failed; the job's state is still worth keeping
+        return None
 
 
 def _has_ended(checked: dict[str, Any]) -> bool:
@@ -125,10 +154,13 @@ def _job_state(job_id: str) -> dict[str, Any]:
 
 
 def _read_job_state(job_id: str) -> dict[str, Any]:
-    """The scheduler's answer, with the state pulled out of its "id|STATE|time" row."""
+    """The scheduler's answer, with its "id|STATE|seconds" row taken apart."""
     checked = compute.scheduler_check(job_id)
     rows = checked.get("rows") or []
-    return {"job_id": job_id, "state": rows[0].split("|")[1] if rows else None} | checked
+    _, state, run_time = rows[0].split("|") if rows else (None, None, "")
+    seconds = RUN_SECONDS.match(run_time)
+    parts = {"state": state, "run_seconds": int(seconds[1]) if seconds else None}
+    return {"job_id": job_id} | parts | checked
 
 
 def cancel(root: Path, task_id: str, attempt: int) -> dict[str, Any]:
@@ -166,7 +198,7 @@ def collect(root: Path, task_id: str, attempt: int, names: list[str]) -> dict[st
 
 def read_run_folder(root: Path, task_id: str, attempt: int, command: list[str]) -> dict[str, Any]:
     """Run one read-only command in the attempt's run folder; record it with its output checksum."""
-    _check_read(command)
+    check_read(command)
     _job_id(root, task_id, attempt)
     line = f"cd {run_folder(task_id, attempt)} && {shlex.join(command)}"
     done = compute.remote_result(cluster_host(), line)
@@ -182,16 +214,6 @@ def read_run_folder(root: Path, task_id: str, attempt: int, command: list[str]) 
     return (
         {"task": task_id, "attempt": attempt, "command": command} | result | {"output": done.stdout}
     )
-
-
-def _check_read(command: list[str]) -> None:
-    if not command or command[0] not in READ_PROGRAMS:
-        raise ValueError(f"a remote read runs one of {', '.join(READ_PROGRAMS)}")
-    for argument in command[1:]:
-        if OUTSIDE_RUN.search(argument):
-            raise ValueError(f"{argument!r} leaves the run folder; use a path inside it")
-        if argument.rsplit("/", 1)[-1] == "POTCAR":
-            raise ValueError("POTCARs are licensed; their TITEL lines are in the submit entry")
 
 
 def _expand(host: str, run_dir: str, name: str) -> list[str]:
@@ -289,9 +311,13 @@ def queues() -> list[dict[str, Any]]:
 
 
 def preview(root: Path, task_id: str, attempt: int, script: Path) -> dict[str, Any]:
-    """What a job script asks for, next to what its queue has free now. Changes nothing."""
+    """What a job script asks for, next to what its queue has free now. Sends nothing.
+
+    Every queue's free capacity goes into the ledger, as what the chef could choose from.
+    """
     request = job_request(_job_script(root, task_id, attempt, script))
-    row = next((row for row in queues() if row["queue"] == request["queue"]), None)
+    seen = queues()
+    row = next((row for row in seen if row["queue"] == request["queue"]), None)
     warnings = []
     if row is None:
         warnings.append(f"queue {request['queue']} is not open to this account")
@@ -299,6 +325,13 @@ def preview(root: Path, task_id: str, attempt: int, script: Path) -> dict[str, A
         warnings.append(f"wall time is over the queue's run limit of {row['run_limit_hours']} h")
     elif request["cores"] > row["free_cores"]:
         warnings.append("fewer cores are free than requested now, so the job will wait")
+    estimate = estimates.latest_estimate(root, task_id, attempt)
+    if estimate is None:
+        warnings.append("no estimate on record; save yours with `mk attempt estimate`")
+    elif estimate["minutes"] > request["wall_minutes"]:
+        warnings.append(f"wall time is under your estimate of {estimate['minutes']:g} min")
+    result = {"queues": seen, "warnings": warnings}
+    tasks.record(root, task_id, attempt, "preview", arguments=request, result=result)
     used = sum(
         entry["result"]["core_hours_used"]
         for entry in tasks.ledger_entries(root, task_id)

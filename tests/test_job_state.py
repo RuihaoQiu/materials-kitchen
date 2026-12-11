@@ -26,7 +26,7 @@ class QueueCluster(FakeCluster):
             state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
             if state == TIMED_OUT:
                 raise subprocess.TimeoutExpired(argv, 15)
-            rows = f"{JOB_ID}|{state}|60\n" if state else ""
+            rows = f"{JOB_ID}|{state}|60 second(s)\n" if state else ""
             return subprocess.CompletedProcess(argv, 0, rows, "")
         return super().__call__(argv, **kwargs)
 

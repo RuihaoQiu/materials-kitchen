@@ -30,7 +30,7 @@ a { color: var(--accent); }
 .task:hover h2 { color: var(--accent); }
 .task div { display: flex; justify-content: space-between; gap: 12px; }
 .stage { font-size: 13px; white-space: nowrap; color: var(--soft); }
-.stage.running, .stage.preparing, .stage.planning, .stage.analysing { color: var(--accent); }
+.stage.waiting, .stage.running, .stage.ended, .stage.preparing, .stage.planning, .stage.analysing { color: var(--accent); }
 .attempts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 button { font: inherit; font-size: 13px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
 button:hover, button[aria-pressed="true"] { border-color: var(--accent); }

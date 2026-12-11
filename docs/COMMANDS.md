@@ -75,12 +75,14 @@ Scaffolds need scientific settings and compatible libraries before use. `inspect
 uv run mk watch                                              # http://localhost:8717/, Ctrl-C stops it
 ```
 
-`mk watch` serves a page that follows every task while the chefs work: the step each attempt has reached, its plan, where the structure came from, the input files and the reason for each change, the resources chosen and used, the outputs, the verdict, and the attempts that failed. It updates by itself every few seconds. The page is view only and reads what is already on record, so it costs the chefs nothing; you keep giving orders in the chat. It answers only this computer, and never shows a POTCAR. In the Claude desktop app, ask for the "live page" to open it beside the chat.
+`mk watch` serves a page that follows every task while the chefs work: the step each attempt has reached, its plan, where the structure came from, the input files and the reason for each change, the queues it could choose from, the resources chosen, estimated and used, the job's progress and time left, the outputs, the verdict, and the attempts that failed. It updates by itself every few seconds. The page is view only and reads what is already on record, so it costs the chefs nothing; you keep giving orders in the chat. It never contacts the cluster: the job's state and progress are those of the chef's last `mk status`, and the page says when that was. Time left follows the job's own pace once it has finished a step, and the chef's estimate before that. It answers only this computer, and never shows a POTCAR. In the Claude desktop app, ask for the "live page" to open it beside the chat.
 
 ## Cook on the cluster
 
 ```sh
 uv run mk queues                                             # free capacity per LSF queue
+uv run mk attempt estimate al-eos-pbe --minutes 2.2 --basis "attempt 1: 2 s + 0.009 s per k-point" \
+  --expect "a0 = 4.04 +- 0.01 A" --steps 13 --progress "grep -rch --include=OUTCAR 'General timing' vasp"
 uv run mk preview si-lattice-pbe attempts/1/inputs/vasp/job.lsf
 uv run mk submit si-lattice-pbe attempts/1/inputs/vasp/job.lsf --potcar-set potpaw_PBE
 uv run mk status si-lattice-pbe --wait 30                   # ask again until the job ends, up to 30 min
@@ -121,7 +123,8 @@ In zsh, an unquoted `$files` holding space-separated names stays one argument, s
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the cluster |
 | `mk scheduler [--job-id ID]` | Read-only Slurm partition or LSF queue list, or one job's status |
 | `mk queues` | Free nodes and cores, waiting jobs and run limit of every LSF queue open to the account |
-| `mk preview TASK SCRIPT [--attempt N]` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity and the core-hours the task's jobs have used so far, with warnings; changes nothing |
+| `mk preview TASK SCRIPT [--attempt N]` | What a job script asks for (queue, cores, wall time, core-hours) next to its queue's free capacity and the core-hours the task's jobs have used so far, with warnings, also when no estimate is on record or it is longer than the wall time. Sends nothing to the cluster; every queue's free capacity goes into the ledger |
+| `mk attempt estimate TASK --minutes N --basis TEXT --expect TEXT [--steps N --progress COMMAND] [--attempt N]` | Record what the chef expects before the job runs: run time, what it rests on, and the result. `--progress` is a read (as in `mk remote-read`) whose lines start with the number of steps done; MK adds them up at each `mk status` poll while the job runs |
 | `mk submit TASK SCRIPT [--potcar-set SET] [--attempt N]` | Read the job script's `#BSUB -q/-n/-W` (all three required), copy the attempt's inputs to `runs/TASK/attempt-N/`, build POTCARs there from `POTCAR.spec`, run `bsub`, and record the job ID. `__pycache__` folders, `.pyc` and `.DS_Store` files in the inputs are removed first and listed. LSF only; needs the owner's approval |
 | `mk status TASK [--wait MINUTES]` / `mk cancel TASK` | Scheduler state of the attempt's job, with the state (`PEND`, `RUN`, `DONE`, `EXIT`, or null once the scheduler has forgotten the job) as its own field; `--wait` asks every 30 s until the job ends, up to MINUTES, asks again after a scheduler read that fails or times out, and says whether it `ended` / kill the job (cancel needs the owner's approval) |
 | `mk remote-read TASK [--attempt N] -- COMMAND [ARG...]` | Run one `grep`, `tail`, `head`, `wc`, `ls` or `sha256sum` in the attempt's run folder, paths inside it only and never a POTCAR; prints the output as plain text, then the record of the command, exit status and output checksum. A search that finds nothing is reported, not refused |

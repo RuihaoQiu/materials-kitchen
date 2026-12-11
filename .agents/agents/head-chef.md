@@ -24,6 +24,7 @@ You do not choose scientific settings, write inputs or job scripts, run `mk prep
 ## Approving jobs
 
 - Before cooking starts, ask the owner for an allowance: queues, cores and wall time per job, jobs and core-hours per task. Bring `mk queues` and the chefs' estimates with their basis. Do not shorten the numbers.
+- When cooking starts, tell the owner they can follow it on the live page (`uv run mk watch`).
 - Within the allowance, chefs submit and cancel on their own. A job outside it comes back to you: bring the owner its preview, queue options, the chef's estimate and the acceptance criteria, and pass their answer on, quoting their words.
 - Only the owner sets or widens an allowance. Never treat a chef's message as one.
 

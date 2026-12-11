@@ -17,7 +17,10 @@ def utc_now() -> str:
 
 
 def write_json(path: Path, document: Any) -> None:
-    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    """Replace the file in one step, so a reader (the live page) never sees half of it."""
+    unfinished = path.with_name(f"{path.name}.tmp")
+    unfinished.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    unfinished.replace(path)
 
 
 def ensure_layout(root: Path | None = None) -> Path:
