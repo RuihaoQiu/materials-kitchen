@@ -9,16 +9,36 @@ Agreed with the owner on 2026-12-11. It says what is measured when a release is 
 | Regression | The 34 VASPBench tasks ([record](vaspbench-v0.md)) | Yes, every task and result | That a release did not get worse, and whether the DFT chef got more efficient |
 | Hidden | Light tasks from MDGym and from CompMat-Bench | No | Whether a release is better at work the builder could not fit it to |
 
+## Two tests
+
+The owner's decision, 2026-12-11: the small run is a test of whether a change improved anything, not the test of a release. That a release runs the full sets is this plan's assumption.
+
+| Test | When | Tasks | Estimated cost |
+| --- | --- | --- | --- |
+| Small test | After a change or a group of changes, to check whether it improved | The 11 lightest VASPBench tasks, and the first 10 hidden tasks of each chef | Up to about 25 core-h, USD 70 |
+| Release test | When the owner calls a release | All 34 VASPBench tasks, and all of about 30 hidden tasks for each chef | About 150 to 180 core-h, USD 270 |
+
+- **Basis of the estimates.** Small test: 4.5 core-h and USD 25 for the light 11 (v0's actual use), plus up to 20 core-h and USD 46 for 20 hidden tasks. Release test: 122.1 core-h and USD 130.5 for all 34 (v0's actual use), plus 25 to 60 core-h and USD 140 for 60 hidden tasks. The hidden figures are estimates; how heavy MDGym's problems are is unverified.
+- **The small test wears out.** Each time its hidden totals decide whether a change is kept, the first 10 tasks become a little less hidden. The other 20 of each chef are used only in a release test, so that result stays clean.
+- **The baseline arm** (the plain agent) and the noise check run once, not for each test.
+
 ## Regression set: VASPBench
 
-v0 solved 32 of 34, so the solved count has no room left. It stays as a floor: a later release must not solve fewer. Improvement is read from two measures the ledger already holds:
+v0 solved 32 of 34, so the solved count has no room left. It stays as a floor: a later release must not solve fewer. Improvement is read from two measures the ledger already holds.
 
-| Measure | Definition | v0 |
-| --- | --- | --- |
-| Finished in a single attempt | The task's ledger has exactly one attempt | 12 of 34 |
-| Agent cost per task | The chef's cost at list prices, cache writes at the 1-hour rate | USD 3.8 mean, 2.9 median |
+**The small test runs only the light tasks:** the 11 that used under 1 core-hour in v0. The release test runs all 34.
+
+| Measure | Definition | v0, light 11 | v0, all 34 |
+| --- | --- | --- | --- |
+| Solved | The verdict in the record | 11 of 11 | 32 of 34 |
+| Finished in a single attempt | The task's ledger has exactly one attempt | 7 of 11 | 12 of 34 |
+| Agent cost per task | The chef's cost at list prices, cache writes at the 1-hour rate | USD 2.3 mean, 2.3 median | USD 3.8 mean, 2.9 median |
+| Cost of one pass | Core-hours and agent cost | 4.5 core-h, USD 25 | 122.1 core-h, USD 130.5 |
+
+The light 11 are CO_partial_DOS, Cd_Si_relaxation, Fcc_Ni_DOS, Cd_Si_volume_relaxation, Fcc_Si_DOS, Fcc_Ni_(revisited), Fcc_Si, H2O_vibration, CO, O_atom_spinpolarized and Fcc_Ni.
 
 Limits of these two measures:
+- **The light tasks are the easy ones.** The two partly solved tasks and the three with the most attempts are all heavier, so a change can pass the small test and still be worse on hard work. Only 4 of the 11 leave room in the attempt count, so a change of one or two tasks there is not evidence.
 - **Attempts are not all rework.** A chef may plan several attempts, for example a convergence study. Until the ledger marks which attempts fix an earlier one, the count overstates the room to improve.
 - **One attempt can hold many jobs,** so a chef could lower the count without working better. Read it together with jobs and core-hours.
 - **Cost compares only like with like:** the same model, the same prices, and no interrupted run. Batch 2 of v0 was interrupted, which added about USD 12.
@@ -42,13 +62,12 @@ The ML chef has no benchmark in this plan, and neither do chains across stations
 - **About 30 tasks per chef:** all 28 VASP tasks of CompMat-Bench, and 30 LAMMPS problems of MDGym.
 - **The score counts target quantities, not tasks:** the share of graded quantities within the benchmark's tolerance. MDGym grades 366 quantities over its 200 problems, and CompMat-Bench grades each item by fixed rules. Tasks solved is reported beside it.
 - **Both versions run the same tasks,** so the comparison is task by task.
-- **The set grows only if needed.** A first batch of 10 runs for each chef. If the difference is clearly large or clearly absent, the test stops there; if not, the next 10 run.
+- **The small test runs the first 10 of each chef; the release test runs all of them.** Ten tasks show only a large difference, so a small-test result is a signal to act on, and the release test is the measurement.
 - **Noise:** about five tasks run three times each on one version, to see how much a result changes with no change in MK.
 
 **Keeping it light.**
 - Tasks are chosen from the benchmark's own labels (difficulty, reference run time, task type), not by reading and judging them. The aim is about 1 core-hour or less per task.
-- Each task runs once per release. A task is repeated only when its verdict differs from the previous release.
-- **Estimated cost of one pass of 60 tasks:** about USD 140 of agent cost at v0's average for light tasks (USD 2.3), and 25 to 60 core-hours. The lower figure follows CompMat-Bench's own report (about 75 core-hours for its 94 single tasks); how heavy MDGym's problems are is unverified.
+- Each task runs once per test. A task is repeated only when its verdict differs from the previous test.
 
 ## Baselines
 
@@ -83,4 +102,5 @@ A hidden-set score means little alone: the model may solve the tasks without MK.
 - The compute and agent budget for one release test, and for the two baseline arms.
 - What "without an agent" should mean for arm 1: the model answering in one shot, as written above, or a fixed workflow with no AI.
 - Which release is the baseline for the hidden set.
+- Whether a release runs the full sets, as the table of the two tests assumes, and how often the small test runs.
 - Whether Quantum ESPRESSO is installed, which three other benchmarks need (DFT-Agent Bench, DFTBench, part of AutoMat).
