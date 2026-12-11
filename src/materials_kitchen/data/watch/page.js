@@ -1,0 +1,279 @@
+"use strict";
+
+const REFRESH_MS = 3000;
+const STAGES = {
+  planning: "Planning",
+  preparing: "Preparing the input",
+  running: "Job sent, not collected yet",
+  analysing: "Reading the results",
+  cancelled: "Job cancelled",
+  judged: "Judged, report not written",
+  finished: "Finished",
+};
+// How far along the steps each stage is: the index of the step being worked on.
+const STEP_OF_STAGE = {
+  planning: 0, preparing: 2, running: 4, cancelled: 4, analysing: 5, judged: 7, finished: 7,
+};
+const ACTIONS_SHOWN = 12;
+
+const main = document.getElementById("main");
+const connection = document.getElementById("connection");
+const opened = new Set();
+const fileTexts = new Map();
+let chosenAttempt = null;
+let lastShown = "";
+
+// Everything from a file reaches the page as text, never as HTML.
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "onclick") node.addEventListener("click", value);
+    else if (value !== null) node.setAttribute(name, value);
+  }
+  node.append(...children.flat().filter((child) => child !== null && child !== ""));
+  return node;
+}
+
+const when = (time) => new Date(time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
+function duration(seconds) {
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function size(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  return bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+// Bold, code and links of a note, in order; links show their text only.
+function inline(text) {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/).map((part) => {
+    if (/^`.+`$/.test(part)) return el("code", {}, part.slice(1, -1));
+    if (/^\*\*.+\*\*$/.test(part)) return el("strong", {}, part.slice(2, -2));
+    const link = part.match(/^\[([^\]]+)\]\([^)]+\)$/);
+    return link ? link[1] : part;
+  });
+}
+
+function table(lines) {
+  const rows = lines
+    .filter((line) => !/^\|[\s:|-]+\|?$/.test(line))
+    .map((line) => line.replace(/^\||\|$/g, "").split(/(?<!\\)\|/));
+  const cells = (row, tag) => el("tr", {}, row.map((cell) => el(tag, {}, inline(cell.trim()))));
+  const body = rows.map((row, index) => cells(row, index ? "td" : "th"));
+  return el("div", { class: "table" }, el("table", {}, body));
+}
+
+// The small part of Markdown the notes use: headings, lists, tables, code blocks, paragraphs.
+function markdown(text) {
+  const lines = text.replace(/<!--[\s\S]*?-->/g, "").split("\n");
+  const shown = [];
+  let index = 0;
+  const take = (test) => {
+    const start = index;
+    while (index < lines.length && test(lines[index])) index += 1;
+    return lines.slice(start, index);
+  };
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) index += 1;
+    else if (line.startsWith("```")) {
+      index += 1;
+      shown.push(el("pre", {}, take((next) => !next.startsWith("```")).join("\n")));
+      index += 1;
+    } else if (line.startsWith("|")) shown.push(table(take((next) => next.startsWith("|"))));
+    else if (/^#+ /.test(line)) {
+      shown.push(el(line.startsWith("### ") ? "h4" : "h3", {}, inline(line.replace(/^#+ /, ""))));
+      index += 1;
+    } else if (/^\s*([-*]|\d+[.)]) /.test(line)) shown.push(list(take((next) => next.trim() && !/^[#|]/.test(next))));
+    else shown.push(el("p", {}, inline(take((next) => next.trim() && !/^([#|]|```|\s*[-*] )/.test(next)).join(" ") || lines[index++])));
+  }
+  return el("div", { class: "note" }, shown);
+}
+
+function list(lines) {
+  const items = [];
+  for (const line of lines) {
+    const item = line.match(/^\s*([-*]|\d+[.)]) (.*)$/);
+    if (item) items.push(/\d/.test(item[1]) ? `${item[1]} ${item[2]}` : item[2]);
+    else items[items.length - 1] += ` ${line.trim()}`;
+  }
+  return el("ul", {}, items.map((item) => el("li", {}, inline(item))));
+}
+
+// A section that stays open when the page refreshes.
+function fold(key, title, content) {
+  const node = el("details", {}, el("summary", {}, title));
+  const fill = () => node.childElementCount === 1 && node.append(content());
+  if (opened.has(key)) {
+    node.open = true;
+    fill();
+  }
+  node.addEventListener("toggle", () => {
+    if (node.open) opened.add(key);
+    else opened.delete(key);
+    if (node.open) fill();
+  });
+  return node;
+}
+
+function note(view, name, title) {
+  return view.notes[name] ? fold(`${view.task}/${name}`, title, () => markdown(view.notes[name])) : null;
+}
+
+function file(view, attempt, kind, entry) {
+  const copies = entry.copies > 1 ? `, the same in ${entry.copies} folders` : "";
+  const key = `${view.task}/${attempt.number}/${kind}/${entry.path}`;
+  return fold(key, `${entry.path} (${size(entry.bytes)}${copies})`, () => {
+    const body = el("pre", {}, fileTexts.get(key) ?? "Loading…");
+    const query = new URLSearchParams({ attempt: attempt.number, kind, path: entry.path });
+    ask(`/api/tasks/${encodeURIComponent(view.task)}/file?${query}`)
+      .then((shown) => shown.text + (shown.cut ? `\n… cut: the file has ${size(shown.bytes)}` : ""))
+      .catch((error) => error.message)
+      .then((text) => {
+        fileTexts.set(key, text);
+        body.textContent = text;
+      });
+    return body;
+  });
+}
+
+function files(view, attempt, kind) {
+  const all = attempt[kind];
+  // One file of each name first, so a scan of many folders still reads at a glance.
+  const first = all.filter((entry, index) => all.findIndex((one) => one.name === entry.name) === index);
+  const rest = all.filter((entry) => !first.includes(entry));
+  const show = (entries) => entries.map((entry) => file(view, attempt, kind, entry));
+  const more = () => el("div", {}, show(rest));
+  const title = `${rest.length} more ${rest.length === 1 ? "file" : "files"} with the same names`;
+  return rest.length ? [...show(first), fold(`${view.task}/${attempt.number}/${kind}`, title, more)] : show(first);
+}
+
+const line = (...children) => el("p", {}, children);
+const soft = (text) => el("p", { class: "soft" }, text);
+
+function steps(view, attempt) {
+  const { job, usage, outcome } = attempt;
+  const parent = attempt.derived_from;
+  return [
+    ["Plan", [
+      view.notes["plan.md"] ? note(view, "plan.md", "Goal, criteria and steps") : soft("Not written yet."),
+    ]],
+    ["Structure and data", attempt.sources.length
+      ? attempt.sources.map((source) => line("From ", el("strong", {}, source.source), `: ${source.identifier}`,
+          source.attempt === attempt.number ? "" : ` (saved in attempt ${source.attempt})`))
+      : [soft("No saved source on record.")]],
+    ["Input", [
+      attempt.change && line(el("strong", {}, `Changed from attempt ${parent}: `), attempt.change),
+      attempt.reason && line(el("strong", {}, "Why: "), attempt.reason),
+      ...(attempt.inputs.length ? files(view, attempt, "inputs") : [soft("No files yet.")]),
+      note(view, "decisions.md", "Reason for each setting"),
+    ]],
+    ["Resources", job
+      ? [line("Chosen: ", el("strong", {}, `${job.queue}, ${job.cores} cores, at most ${duration(job.wall_minutes * 60)}`),
+          ` (up to ${job.core_hours} core-hours)`)]
+      : [soft("Nothing chosen yet.")]],
+    ["Run", job
+      ? [line(`Job ${job.job_id}, sent ${when(job.time)}.`),
+          usage && line("Ran ", el("strong", {}, duration(usage.run_seconds)), ` and used ${usage.core_hours_used} core-hours.`)]
+      : [soft("No job sent.")]],
+    ["Results", attempt.outputs.length ? files(view, attempt, "outputs") : [soft("No outputs collected yet.")]],
+    ["Analysis", outcome
+      ? [line(el("strong", { class: outcome.verdict === "passed" ? "good" : "bad" },
+            outcome.verdict === "passed" ? "Passed. " : "Failed. "), ...inline(outcome.note)),
+          note(view, "report.md", "Report")]
+      : [soft("Not judged yet."), note(view, "report.md", "Report")]],
+  ];
+}
+
+function step(title, content, index, attempt) {
+  const reached = STEP_OF_STAGE[attempt.stage];
+  const failed = title === "Analysis" && attempt.outcome?.verdict === "failed";
+  const state = failed ? "bad" : index < reached ? "done" : index === reached ? "now" : "";
+  const mark = { bad: "✕", done: "✓", now: "●" }[state] ?? String(index + 1);
+  const label = { bad: "failed", done: "done", now: "now" }[state] ?? "to do";
+  return el("section", { class: "step" },
+    el("div", { class: `mark ${state}`, role: "img", "aria-label": label }, mark),
+    el("div", {}, el("h2", {}, title), content.filter(Boolean)));
+}
+
+function problems(view) {
+  if (!view.problems.length) return null;
+  const shown = view.problems.map((problem) =>
+    line(el("strong", { class: "bad" }, `Attempt ${problem.attempt} failed. `), ...inline(problem.text),
+      el("span", { class: "soft" }, problem.followed_up ? " Followed by a new attempt." : " No new attempt follows it.")));
+  return fold(`${view.task}/problems`, `Problems (${view.problems.length})`, () => el("div", { class: "note" }, shown));
+}
+
+const fact = (name, value) => el("div", { class: "fact" }, el("span", {}, name), el("strong", {}, value));
+
+function showTask(view) {
+  const attempts = view.attempts;
+  const attempt = attempts.find((one) => one.number === chosenAttempt) ?? attempts[attempts.length - 1];
+  const choose = (number) => () => {
+    chosenAttempt = number === attempts[attempts.length - 1].number ? null : number;
+    showTask(view);
+  };
+  const open = view.problems.filter((problem) => !problem.followed_up).length;
+  const recent = attempt.history.slice(-ACTIONS_SHOWN).reverse();
+  document.title = `${view.task} – Materials Kitchen`;
+  main.replaceChildren(
+    el("a", { href: "#", class: "small" }, "All tasks"),
+    el("h1", {}, view.task),
+    el("p", { class: "soft" }, view.goal),
+    el("div", { class: "facts" },
+      fact("Now", STAGES[view.stage]),
+      fact("Last action", when(view.updated_at)),
+      fact("Core-hours used", String(view.core_hours_used)),
+      fact("Problems", view.problems.length ? `${view.problems.length}, ${open} open` : "None")),
+    ...[problems(view)].filter(Boolean),
+    el("div", { class: "attempts" }, attempts.map((one) =>
+      el("button", { "aria-pressed": String(one === attempt), onclick: choose(one.number) }, `Attempt ${one.number}`))),
+    ...steps(view, attempt).map(([title, content], index) => step(title, content, index, attempt)),
+    fold(`${view.task}/${attempt.number}/history`, "Latest actions", () =>
+      el("ul", { class: "small" }, recent.map((entry) => el("li", {}, `${when(entry.time)}: ${entry.action}`)))));
+}
+
+function showList(rows) {
+  document.title = "Materials Kitchen";
+  main.replaceChildren(
+    el("h1", {}, "Tasks"),
+    ...(rows.length ? rows : [null]).map((row) => row
+      ? el("a", { class: "task", href: `#${encodeURIComponent(row.task)}` },
+          el("div", {}, el("h2", {}, row.task), el("span", { class: `stage ${row.stage}` }, STAGES[row.stage])),
+          el("p", { class: "soft small" }, row.goal),
+          el("p", { class: "soft small" }, `Last action ${when(row.updated_at)}`))
+      : soft("No tasks yet. Ask the head chef for a calculation, and it appears here.")));
+}
+
+async function ask(path) {
+  const response = await fetch(path);
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+}
+
+async function refresh() {
+  const task = decodeURIComponent(location.hash.slice(1));
+  try {
+    const answer = await ask(task ? `/api/tasks/${encodeURIComponent(task)}` : "/api/tasks");
+    if (task !== decodeURIComponent(location.hash.slice(1))) return;
+    const shown = JSON.stringify(answer);
+    if (shown !== lastShown) (task ? showTask : showList)(answer);
+    lastShown = shown;
+    connection.textContent = "Live";
+  } catch (error) {
+    connection.textContent = error instanceof TypeError ? "Not connected. Is mk watch running?" : error.message;
+  }
+}
+
+window.addEventListener("hashchange", () => {
+  chosenAttempt = null;
+  lastShown = "";
+  main.replaceChildren();
+  refresh();
+});
+refresh();
+setInterval(refresh, REFRESH_MS);

@@ -38,6 +38,7 @@ The briefs live in `.agents/agents/`; Claude Code finds them through the `.claud
 | Taste | Output inspection | `mk collect TASK FILE...` (with the job report, so the actual use is recorded), `mk inspect-output ENGINE FILE --task ID`; `grep` with the `vasp-outcar`, `lammps-log` or `ase-log` skill; then `mk attempt outcome TASK passed\|failed --note` |
 | Change something and recook | A new attempt, starting from the last one's inputs | `mk attempt new ID --change "…" --reason "…" [--use vasp/POSCAR=vasp/CONTCAR] [--use-remote vasp/CHGCAR=vasp/CHGCAR]`; `mk attempt compare ID A B` shows what differs |
 | Review | The recipe history | `mk task show ID` |
+| Look in from the dining room | The live page | `mk watch` (the owner follows every step in a browser; view only) |
 
 ## The recipe: tasks, attempts and the ledger
 

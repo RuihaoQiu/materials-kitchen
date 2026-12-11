@@ -69,6 +69,14 @@ uv run mk fetch-pinned                                      # pinned CP2K basis/
 
 Scaffolds need scientific settings and compatible libraries before use. `inspect-output` reads the whole output, however large, and reports whether the engine's completion marker appears; a completion marker does not establish convergence or valid results. To read the facts in an output, the agent searches it with `grep` and `awk` using the engine's skill: `vasp-outcar` for a VASP OUTCAR, `lammps-log` for a LAMMPS log, `ase-log` for ASE optimizer and MD logs.
 
+## Watch a task
+
+```sh
+uv run mk watch                                              # http://localhost:8717/, Ctrl-C stops it
+```
+
+`mk watch` serves a page that follows every task while the chefs work: the step each attempt has reached, its plan, where the structure came from, the input files and the reason for each change, the resources chosen and used, the outputs, the verdict, and the attempts that failed. It updates by itself every few seconds. The page is view only and reads what is already on record, so it costs the chefs nothing; you keep giving orders in the chat. It answers only this computer, and never shows a POTCAR. In the Claude desktop app, ask for the "live page" to open it beside the chat.
+
 ## Cook on the cluster
 
 ```sh
@@ -107,6 +115,7 @@ In zsh, an unquoted `$files` holding space-separated names stays one argument, s
 | `mk attempt compare TASK A B` | Input files that differ, with changed lines, and outputs that differ |
 | `mk attempt add TASK BUNDLE NAME [--attempt N]` | Copy a saved bundle's file into the attempt's inputs as NAME (never over an existing file), linked to the bundle in the ledger |
 | `mk attempt record TASK PATH... [--attempt N] [--from-task OTHER]` | Log files you wrote inside the task (INCAR, KPOINTS, scripts) with their checksums, against the attempt their path is in (else the latest). With `--from-task`, the paths are in another task, logged as a reference this task reads (`from_task` in the entry) |
+| `mk watch [--port N]` | Serve the live page of the tasks on this computer until stopped; view only |
 | `mk fetch-pinned` | Cache pinned, checksum-verified public input files |
 | `mk check [--online]` | Fixture-only local checks; `--online` also probes every source |
 | `mk inventory` / `remote-inventory` | Engine visibility on this host / the cluster |
