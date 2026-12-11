@@ -200,6 +200,9 @@ The [evaluation plan](PLAN.md) compares later releases with v0 on two measures b
   - Two attempts: 13 tasks. Three: 6 tasks. More: 3 tasks (#28, and #23 and #34, whose counts include the extensions above).
   - Some of these attempts were planned, not rework; the ledger does not yet tell them apart.
 - **Agent cost per task: USD 3.8 mean, 2.9 median,** from the cost column of the results table.
+- **The light 11,** the tasks under 1 core-hour, which are what the small test reruns: #7, #8, #9, #10, #15, #16, #17, #18, #19, #22, #30.
+  - All 11 solved; 7 finished in a single attempt (#9, #15 and #18 took two, #17 three).
+  - Agent cost USD 2.3 mean and 2.3 median per task; 16 jobs, 4.5 core-hours and USD 25.0 in all.
 
 ## Limits of this score
 
