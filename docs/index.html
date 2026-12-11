@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Materials Kitchen · AI agents for materials simulation that improve from their own mistakes</title>
+<meta name="description" content="AI agents that plan, run and check DFT, MD and machine-learning-potential calculations on a real cluster, with a loop that turns what went wrong into fixes.">
+<meta property="og:title" content="Materials Kitchen">
+<meta property="og:description" content="AI agents that run materials simulations on a real cluster, and a loop that improves them from their own mistakes.">
+<meta property="og:image" content="https://ruihaoqiu.github.io/materials-kitchen/images/improvement-loop.png">
+<meta property="og:url" content="https://ruihaoqiu.github.io/materials-kitchen/">
+<style>
+  :root {
+    --bg: #faf8f5; --panel: #ffffff; --ink: #1f2328; --muted: #5d6670; --line: #e3ddd4; --wash: #f3efe9;
+    --owner: #7a4fd1; --owner-soft: #efe8fb;
+    --chef: #c8571b; --chef-soft: #fbeadf;
+    --kitchen: #1f7a6d; --kitchen-soft: #e0f1ee;
+    --builder: #2c62a8; --builder-soft: #e2ebf7;
+    --warn: #8a6d1a; --warn-soft: #f7efd6;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --ink: #e8e6e3; --muted: #a2a9b1; --line: #33373d; --wash: #24282d;
+      --owner: #b294f2; --owner-soft: #2c2440;
+      --chef: #f08b52; --chef-soft: #3a261b;
+      --kitchen: #5cc3b2; --kitchen-soft: #18322e;
+      --builder: #86b3ec; --builder-soft: #1b2738;
+      --warn: #d9b552; --warn-soft: #352d16;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--builder); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  code { font: 0.88em var(--mono); background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 56px; }
+  nav .brand { font: 600 18px var(--serif); color: var(--ink); text-decoration: none; margin-right: auto; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--ink); }
+  nav a.gh { color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; background: var(--panel); }
+
+  header.hero { padding: 84px 0 56px; }
+  .eyebrow { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--chef); font-weight: 600; margin: 0 0 18px; }
+  h1 { font: 500 clamp(36px, 5.6vw, 62px)/1.08 var(--serif); letter-spacing: -0.01em; margin: 0 0 24px; max-width: 880px; }
+  h1 em { font-style: italic; color: var(--chef); }
+  .lede { font-size: 20px; color: var(--muted); max-width: 720px; margin: 0 0 32px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+  .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 56px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden; }
+  .stat { padding: 20px 22px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font: 500 34px/1.1 var(--serif); }
+  .stat span { font-size: 14px; color: var(--muted); }
+  .asof { font-size: 13px; color: var(--muted); margin: 10px 2px 0; }
+
+  section { padding: 72px 0; border-top: 1px solid var(--line); }
+  h2 { font: 500 clamp(28px, 3.6vw, 40px)/1.15 var(--serif); margin: 0 0 14px; max-width: 760px; }
+  .kicker { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 12px; }
+  .intro { color: var(--muted); max-width: 720px; margin: 0 0 36px; font-size: 18px; }
+  h3 { font: 600 18px/1.3 var(--sans); margin: 0 0 6px; }
+  .grid { display: grid; gap: 16px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; }
+  .card .seen { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px; }
+
+  .role { border-top: 5px solid var(--c); }
+  .role .who { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--c); margin: 0 0 4px; }
+  .role.owner { --c: var(--owner); } .role.chef { --c: var(--chef); } .role.kitchen { --c: var(--kitchen); } .role.builder { --c: var(--builder); }
+
+  .loop { grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; position: relative; }
+  .step .n { font: 500 13px var(--mono); color: var(--builder); }
+  .step h3 { font-size: 17px; margin: 4px 0; }
+  .step p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .again { margin: 16px 0 0; text-align: center; color: var(--builder); font-size: 15px; }
+  ul.honest { margin: 28px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 28px; }
+  ul.honest li { padding-left: 22px; position: relative; color: var(--muted); font-size: 16px; }
+  ul.honest li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 9px; height: 9px; border-radius: 50%; background: var(--kitchen); }
+
+  .trace { display: grid; grid-template-columns: 150px 1fr; gap: 0 28px; }
+  .trace dt { font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; padding: 20px 0; border-top: 1px solid var(--line); color: var(--c, var(--muted)); }
+  .trace dd { margin: 0; padding: 20px 0; border-top: 1px solid var(--line); }
+  .trace dd p { margin: 0 0 8px; }
+  .trace dd p:last-child, .trace dd ul:last-child { margin-bottom: 0; }
+  .trace dd ul { margin: 0 0 8px; padding-left: 20px; color: var(--muted); font-size: 16px; }
+  .trace .o { --c: var(--owner); } .trace .c { --c: var(--chef); } .trace .k { --c: var(--kitchen); } .trace .b { --c: var(--builder); }
+  blockquote { margin: 0; padding: 10px 16px; border-left: 3px solid var(--owner); background: var(--owner-soft); border-radius: 0 10px 10px 0; font: italic 18px var(--serif); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: right; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { border-top: 0; background: var(--wash); font-size: 13px; color: var(--muted); font-weight: 600; }
+  td.miss { color: var(--chef); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+
+  .score { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .score .card b { display: block; font: 500 40px/1.05 var(--serif); }
+  .score .card.big { background: var(--kitchen-soft); border-color: transparent; }
+  .score .card.big b { font-size: 56px; color: var(--kitchen); }
+  .score .card span { font-size: 14px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+  .limits { background: var(--warn-soft); border: 1px solid transparent; border-radius: 16px; padding: 22px 24px; }
+  .limits h3 { color: var(--warn); }
+  .limits ul, .plain ul { margin: 8px 0 0; padding-left: 20px; font-size: 16px; }
+  .limits li, .plain li { margin: 4px 0; }
+  .plain { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
+
+  .rule { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--chef); border-radius: 0 16px 16px 0; padding: 22px 26px; max-width: 860px; }
+  .rule h3 { font: 500 22px var(--serif); margin-bottom: 12px; }
+  .rule dl { display: grid; grid-template-columns: 118px 1fr; gap: 8px 16px; margin: 0; font-size: 16px; }
+  .rule dt { font-weight: 700; color: var(--chef); }
+  .rule dd { margin: 0; color: var(--muted); }
+
+  pre { background: var(--ink); color: var(--bg); padding: 18px 20px; border-radius: 14px; overflow-x: auto; margin: 0 0 20px; font: 15px/1.6 var(--mono); }
+  pre .dim { opacity: 0.55; }
+  .levels td:nth-child(n) { text-align: left; }
+  .levels th:nth-child(n) { text-align: left; }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 56px; color: var(--muted); font-size: 15px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  footer span { margin-right: auto; }
+
+  @media (max-width: 860px) {
+    nav a:not(.brand):not(.gh) { display: none; }
+    .g3, .g4, .loop, .score, .two, ul.honest { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+    .trace { grid-template-columns: 1fr; }
+    .trace dt { padding-bottom: 0; }
+    .trace dd { border-top: 0; padding-top: 8px; }
+  }
+  @media (max-width: 560px) {
+    .g3, .g4, .loop, .score, .two, ul.honest { grid-template-columns: 1fr; }
+    header.hero { padding-top: 56px; }
+    .rule dl { grid-template-columns: 1fr; gap: 2px; }
+    .rule dd { margin-bottom: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">Materials Kitchen</a>
+    <a href="#loop">The loop</a>
+    <a href="#example">Example</a>
+    <a href="#results">Results</a>
+    <a href="#start">Get started</a>
+    <a class="gh" href="https://github.com/RuihaoQiu/materials-kitchen">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Open source · development version</p>
+    <h1>AI agents that run materials simulations, and <em>improve from their own mistakes</em>.</h1>
+    <p class="lede">Materials Kitchen is a workspace where AI agents plan, run and check DFT, molecular dynamics and machine-learning-potential calculations on a real cluster. Every step is recorded and every result is checked against the outputs. What goes wrong becomes a fix to the tools or a rule for the agents. You hold the budget and the merge button.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/RuihaoQiu/materials-kitchen">View on GitHub</a>
+      <a class="btn" href="#example">See one order, start to finish</a>
+      <a class="btn" href="kitchen-concept.html">Interactive map</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>32 of 34</b><span>VASPBench tasks solved on release v0, <a href="#limits">with limits</a></span></div>
+      <div class="stat"><b>45</b><span>tasks run and recorded on a real cluster</span></div>
+      <div class="stat"><b>56</b><span>pull requests merged, each approved by the owner</span></div>
+      <div class="stat"><b>13</b><span>skills the agents read before they work</span></div>
+    </div>
+    <p class="asof">Counts as of 11 December 2026, eight days after the first commit.</p>
+  </div>
+</header>
+
+<section id="why">
+  <div class="wrap">
+    <p class="kicker">The problem</p>
+    <h2>A finished calculation is not yet a result you can trust.</h2>
+    <p class="intro">Agents can already write inputs and submit jobs. The hard part is what comes after: knowing whether the answer is right, and not making the same mistake next time.</p>
+    <div class="grid g3">
+      <div class="card">
+        <h3>Converged can still be wrong</h3>
+        <p>A run can pass every convergence check and still give the wrong number.</p>
+        <p class="seen">Seen here: one spin direction of NiO came out 155 µeV too low because it used its own k-point list, larger than the effect being measured.</p>
+      </div>
+      <div class="card">
+        <h3>Lessons get lost</h3>
+        <p>What one agent learns in one task is gone in the next, unless it is written where the next agent reads it.</p>
+        <p class="seen">Seen here: two agents separately met the same trap in an oxygen atom, with errors of 0.26 to 0.37 eV.</p>
+      </div>
+      <div class="card">
+        <h3>A report is only a claim</h3>
+        <p>Without a record of what was fetched, run and read, nobody can check an agent's report afterwards.</p>
+        <p class="seen">Here: 1,461 logged steps across 45 tasks, each with checksums of the files it touched.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="roles">
+  <div class="wrap">
+    <p class="kicker">Who does what</p>
+    <h2>Four roles, with one rule: the tools never decide the science.</h2>
+    <p class="intro">The project is called a kitchen because the split is the same as in one. The owner orders, the chefs cook, and the kitchen is the equipment.</p>
+    <div class="grid g4">
+      <div class="card role owner">
+        <p class="who">You</p>
+        <h3>Owner</h3>
+        <p>Sets the goal and the compute allowance, and merges every change.</p>
+      </div>
+      <div class="card role chef">
+        <p class="who">AI agents</p>
+        <h3>Chefs</h3>
+        <p>A head chef splits the order and reviews results. DFT, MD and ML chefs make every scientific choice and write down why.</p>
+      </div>
+      <div class="card role kitchen">
+        <p class="who">The <code>mk</code> tool</p>
+        <h3>Kitchen</h3>
+        <p>Fetches data, prepares inputs, submits approved jobs and records every step. Decides nothing scientific.</p>
+      </div>
+      <div class="card role builder">
+        <p class="who">An AI on the project itself</p>
+        <h3>Builder</h3>
+        <p>Proposes test rounds, reads what went wrong, and fixes the kitchen or the chefs' instructions as pull requests.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="loop">
+  <div class="wrap">
+    <p class="kicker">The improvement loop</p>
+    <h2>Every round of work ends in fixes, and the next round tests them.</h2>
+    <p class="intro">Nothing is retrained. The agents improve because their instructions, skills and tools change, one reviewed pull request at a time.</p>
+    <div class="grid loop">
+      <div class="step"><span class="n">01</span><h3>Propose</h3><p>The builder writes test cases, each with its checks, before anything runs.</p></div>
+      <div class="step"><span class="n">02</span><h3>Run</h3><p>Chefs plan, prepare, submit within the allowance and taste the results.</p></div>
+      <div class="step"><span class="n">03</span><h3>Record</h3><p>The kitchen logs every fetch, input, job and read, with checksums.</p></div>
+      <div class="step"><span class="n">04</span><h3>Review</h3><p>The head chef checks each report against the outputs and names who must act.</p></div>
+      <div class="step"><span class="n">05</span><h3>Fix</h3><p>Tool problems become code with a failing test first. Agent problems become rules.</p></div>
+      <div class="step"><span class="n">06</span><h3>Merge</h3><p>You review and merge. Each fix says what a later round should see.</p></div>
+    </div>
+    <p class="again">↻ The next round's cases test what this round fixed.</p>
+    <ul class="honest">
+      <li>Checks are written before the run, so a round can't grade itself afterwards.</li>
+      <li>The kitchen makes no scientific choice, so a fix changes how work is run and recorded, never what the science says.</li>
+      <li>A report is a claim until someone other than its author has checked it against the outputs.</li>
+      <li>You hold the budget and the merge button.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="example">
+  <div class="wrap">
+    <p class="kicker">A worked example</p>
+    <h2>One order, start to finish.</h2>
+    <p class="intro">A real task from the third test round, <code>al-eos-mace</code>. It shows a sound run with an unwelcome answer, and what the project changed because of it.</p>
+    <dl class="trace">
+      <dt class="o">Order</dt>
+      <dd>
+        <blockquote>"The same for Al with MACE-MP, compared with case 2."</blockquote>
+        <p style="margin-top:10px">Case 2 was the DFT chef's equation of state of aluminium with PBE. The owner approved 4 core-hours for the round; this task's share was 1.0.</p>
+      </dd>
+      <dt class="c">Plan</dt>
+      <dd>
+        <p>The ML chef wrote its acceptance criteria before preparing any input:</p>
+        <ul>
+          <li>the job finishes, and the model checkpoint's checksum is verified when it loads;</li>
+          <li>the nine volumes are the same as in the PBE scan, to 10⁻⁶ Å³ per atom;</li>
+          <li>the energy minimum sits inside the scan, and two equation-of-state forms agree within 0.5 GPa.</li>
+        </ul>
+      </dd>
+      <dt class="k">Cook</dt>
+      <dd>
+        <p>One job on the cluster, using 0.052 of the 1.0 core-hours. The ledger holds 12 entries: prepare, submit, a read on the cluster, collect, the scheduler's usage and the outcome, each with checksums.</p>
+      </dd>
+      <dt class="c">Result</dt>
+      <dd>
+        <div class="scroll">
+        <table>
+          <thead><tr><th>Quantity</th><th>MACE-MP-0b3</th><th>PBE</th><th>Difference</th></tr></thead>
+          <tbody>
+            <tr><td>Lattice constant</td><td>4.0631 Å</td><td>4.0396 Å</td><td>+0.58 %</td></tr>
+            <tr><td>Bulk modulus</td><td>58.4 GPa</td><td>77.8 GPa</td><td class="miss">−24.9 %</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p style="margin-top:10px">The chef's report: the lattice constant is usable with a known bias, and the model is a quarter too soft.</p>
+      </dd>
+      <dt class="c">Review</dt>
+      <dd>
+        <p>The head chef refitted the collected energies itself and got the same numbers. It raised two findings, neither about the result:</p>
+        <ul>
+          <li>the PBE reference file was read from another task without being logged;</li>
+          <li>the run was recorded as "passed", which reads oddly for a model that misses by a quarter.</li>
+        </ul>
+      </dd>
+      <dt class="b">Fix</dt>
+      <dd>
+        <p>Three changes, merged by the owner:</p>
+        <ul>
+          <li><strong>Kitchen:</strong> a file read from another task can now be logged with its checksum (<a href="https://github.com/RuihaoQiu/materials-kitchen/pull/47">#47</a>).</li>
+          <li><strong>House rule:</strong> a sound run that shows a method missing is "passed", with the finding in its note (<a href="https://github.com/RuihaoQiu/materials-kitchen/pull/48">#48</a>).</li>
+          <li><strong>Skill:</strong> the guide for choosing a potential now warns that universal models run soft, citing this task (<a href="https://github.com/RuihaoQiu/materials-kitchen/pull/48">#48</a>).</li>
+        </ul>
+      </dd>
+    </dl>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <p class="kicker">Results</p>
+    <h2>All 34 VASPBench tasks, run on release v0.</h2>
+    <p class="intro">VASPBench is the benchmark of the AutoDFT paper (<a href="https://arxiv.org/abs/2605.26179">arXiv 2605.26179</a>): 34 VASP tasks, from relaxations to spin-orbit coupling and core-level spectra. Each went to a DFT chef with only the task text and a structure file.</p>
+    <div class="score">
+      <div class="card big"><b>32 of 34</b><span>solved; the other 2 partly solved</span></div>
+      <div class="card"><b>69</b><span>jobs on the cluster</span></div>
+      <div class="card"><b>122</b><span>core-hours used</span></div>
+      <div class="card"><b>$3.8</b><span>agent cost per task, at list prices</span></div>
+    </div>
+    <div class="scroll">
+    <table>
+      <thead><tr><th></th><th>Batch 1</th><th>Batch 2</th><th>Batch 3</th><th>All</th></tr></thead>
+      <tbody>
+        <tr><td>Tasks solved</td><td>6 of 6</td><td>14 of 14</td><td>12 of 14</td><td>32 of 34</td></tr>
+        <tr><td>Jobs</td><td>12</td><td>24</td><td>33</td><td>69</td></tr>
+        <tr><td>Core-hours used</td><td>7.8</td><td>53.2</td><td>61.1</td><td>122.1</td></tr>
+        <tr><td>Agent cost (USD)</td><td>14.4</td><td>72.2</td><td>43.9</td><td>130.5</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="two">
+      <div class="plain">
+        <h3>How a task counts as solved</h3>
+        <ul>
+          <li>The chef wrote acceptance criteria before the run and recorded "passed" against them.</li>
+          <li>The head chef checked the outputs and agreed.</li>
+          <li>"Partly solved" counts as not solved. Both such tasks had a sound calculation that missed a criterion the order depends on: the easy axis of NiO, and a diamond spectrum that still moved with cell size.</li>
+        </ul>
+      </div>
+      <div class="limits" id="limits">
+        <h3>Limits of this score</h3>
+        <ul>
+          <li>It is not comparable with AutoDFT's own score, which counts a task once its workflow finishes with converged outputs.</li>
+          <li>The reviewer is the same AI session that builds the project.</li>
+          <li>One run per task, so the spread between runs is unknown.</li>
+          <li>The agents were not fully isolated: a few saw settings or summaries they should not have, and reported it.</li>
+          <li>A later version can be fitted to these 34 tasks. A fair test of it needs tasks the builder has not seen.</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:20px"><a href="https://github.com/RuihaoQiu/materials-kitchen/blob/main/docs/evals/vaspbench-v0.md">The full record</a> lists every task with its verdict, jobs, core-hours and caveats.</p>
+  </div>
+</section>
+
+<section id="playbook">
+  <div class="wrap">
+    <p class="kicker">What the agents learn</p>
+    <h2>A lesson becomes a rule, with its evidence attached.</h2>
+    <p class="intro">Scientific lessons are kept in the skills the agents read, in one fixed shape. Each rule says how to check it, which task taught it, and whether it came from a benchmark, so the playbook can be audited and pruned.</p>
+    <div class="rule">
+      <h3>Compare spin directions on one k-point list</h3>
+      <dl>
+        <dt>Applies when</dt><dd>energies with spin-orbit coupling are compared between spin directions, at the µeV to meV scale.</dd>
+        <dt>Do</dt><dd>turn symmetry off, or give every direction the same k-point list.</dd>
+        <dt>Why</dt><dd>each direction keeps different symmetry operations, so the same mesh is reduced to a different list for each.</dd>
+        <dt>Check</dt><dd>the number of k-points is the same in every run of the comparison.</dd>
+        <dt>Evidence</dt><dd>task <code>vb0-nio-soc</code>: one direction was 155 to 170 µeV too low while every convergence check passed.</dd>
+        <dt>Origin</dt><dd>benchmark (VASPBench v0)</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <p class="kicker">Get started</p>
+    <h2>Clone it, open it in Claude Code, and say "set up the kitchen".</h2>
+    <p class="intro">You need <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, or another agent that reads <code>AGENTS.md</code>. The head chef takes you as far as you want to go.</p>
+<pre>git clone https://github.com/RuihaoQiu/materials-kitchen.git
+cd materials-kitchen
+uv sync --locked --all-extras
+claude   <span class="dim"># or open the folder in the Claude desktop app</span></pre>
+    <div class="scroll">
+    <table class="levels">
+      <thead><tr><th>Level</th><th>You add</th><th>You can</th></tr></thead>
+      <tbody>
+        <tr><td>1. Look around</td><td>nothing more</td><td>browse sources and models, plan tasks, prepare inputs</td></tr>
+        <tr><td>2. Fetch data</td><td>your API keys</td><td>fetch structures and reference data, saved with provenance</td></tr>
+        <tr><td>3. Run jobs</td><td>an SSH connection to your cluster</td><td>have chefs submit jobs within an allowance you set</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="two">
+      <div class="plain">
+        <h3>What is connected</h3>
+        <ul>
+          <li><strong>Engines:</strong> VASP, CP2K and LAMMPS, and MACE on CPU.</li>
+          <li><strong>Sources:</strong> Materials Project, AFLOW, COD, NOMAD, OpenKIM and others.</li>
+          <li><strong>Models:</strong> MACE, CHGNet, SevenNet and NEP.</li>
+        </ul>
+      </div>
+      <div class="plain">
+        <h3>What is not there yet</h3>
+        <ul>
+          <li>Job submission works on LSF clusters only; Slurm can list but not submit.</li>
+          <li>The builder is started by hand; there is no automatic eval runner.</li>
+          <li>This is the development version. A simpler version for users will be cut from it later.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Materials Kitchen · MIT licence</span>
+    <a href="https://github.com/RuihaoQiu/materials-kitchen">GitHub</a>
+    <a href="https://github.com/RuihaoQiu/materials-kitchen/blob/main/docs/CONCEPTS.md">Concepts</a>
+    <a href="https://github.com/RuihaoQiu/materials-kitchen/blob/main/docs/IMPROVEMENTS.md">Improvement log</a>
+    <a href="kitchen-concept.html">Interactive map</a>
+  </div>
+</footer>
+
+</body>
+</html>
