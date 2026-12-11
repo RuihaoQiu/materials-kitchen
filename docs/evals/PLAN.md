@@ -100,7 +100,7 @@ Other groups' results go into the scoreboard as rows marked "published", in the 
 
 What stays out of the table:
 
-- **VASPBench.** AutoDFT counts a task as solved when its workflow finishes with converged outputs; ours is a review against written criteria. Its number is a footnote, not a row.
+- **VASPBench.** AutoDFT counts a task as solved when it produces converged outputs that pass its validation checks, which were not run on our outputs; ours is a review against written criteria. Its number is a footnote, not a row.
 - **Benchmarks on Quantum ESPRESSO** (DFT-Agent Bench, DFTBench), which MK does not run.
 
 Published rows used other models, so they show where the field stands and do not replace arm 2. MDGym's Claude Code rows are the closest free check on it.
