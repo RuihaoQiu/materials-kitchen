@@ -1,6 +1,7 @@
 """The live page's server: local, read-only, and limited to the kitchen's tasks."""
 
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -38,7 +39,9 @@ def status_of(request: urllib.request.Request) -> int:
 
 
 def test_the_page_and_its_parts_are_served(address: str) -> None:
-    assert b"page.js" in get(address) and get(f"{address}/page.js") and get(f"{address}/page.css")
+    page = get(address).decode()
+    parts = re.findall(r'(?:src|href)="([a-z]+\.(?:js|css))"', page)
+    assert len(parts) == 3 and all(get(f"{address}/{part}") for part in parts)
 
 
 def test_a_task_is_served_as_json(address: str) -> None:
@@ -72,3 +75,10 @@ def test_a_request_under_another_host_name_is_refused(address: str) -> None:
 def test_the_server_listens_on_this_computer_only(storage_root: Path) -> None:
     with watch.create_server(storage.ensure_layout(), port=0) as server:
         assert server.server_address[0] == "127.0.0.1"
+
+
+def test_a_busy_port_names_the_address_to_open_and_the_way_out(storage_root: Path) -> None:
+    root = storage.ensure_layout()
+    with watch.create_server(root, port=0) as first:
+        with pytest.raises(ValueError, match=rf"localhost:{first.server_port}/.*--port"):
+            watch.create_server(root, port=first.server_port)

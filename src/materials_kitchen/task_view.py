@@ -8,10 +8,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from materials_kitchen import cooking, estimates, tasks
+from materials_kitchen import cooking, estimates, results, tasks
 
 TEXT_LIMIT_BYTES = 64 * 1024
-FILE_KINDS = ("inputs", "outputs")
+SCRIPTS = "scripts"
+FILE_KINDS = ("inputs", "outputs", SCRIPTS)
 # Licensed VASP data: shown nowhere, even on the owner's own computer.
 LICENSED_NAMES = ("POTCAR",)
 PREPARING = ("source", "prepare", "record", "add", "copy-inputs", "use-output", "use-remote")
@@ -19,6 +20,7 @@ PREPARING = ("source", "prepare", "record", "add", "copy-inputs", "use-output", 
 STAGE_OF_ACTION = dict.fromkeys(PREPARING, "preparing") | {
     "submit": "running",
     "collect": "analysing",
+    "result": "analysing",
     "cancel": "cancelled",
     "outcome": "judged",
 }
@@ -55,11 +57,15 @@ def view(root: Path, task_id: str) -> dict[str, Any]:
 
 
 def file_text(root: Path, task_id: str, attempt: int, kind: str, name: str) -> dict[str, Any]:
-    """The start of one input or output file, as text."""
+    """The start of one input file, output file or analysis script, as text."""
     if kind not in FILE_KINDS:
         raise ValueError(f"the kind is one of {', '.join(FILE_KINDS)}")
     number = tasks.resolve_attempt(root, task_id, attempt)
     folder = (tasks.attempt_folder(root, task_id, number) / kind).resolve()
+    if kind == SCRIPTS:
+        folder = tasks.task_folder(root, task_id).resolve()
+        if name not in (results.saved_result(root, task_id, number) or {}).get(SCRIPTS, []):
+            raise ValueError(f"{name} is not a script of attempt {number}'s result")
     path = (folder / name).resolve()
     if not path.is_relative_to(folder) or not path.is_file():
         raise ValueError(f"attempt {number} has no file {name} in its {kind}")
@@ -96,7 +102,10 @@ def _stage(root: Path, task_id: str, attempt: int, entries: list[dict[str, Any]]
         if entry["attempt"] != attempt or reached is None:
             continue
         # Notes and scripts are also recorded after a job is sent; that is not preparing again.
-        if reached != "preparing" or stage == PLANNING:
+        # Files and results are also saved after the verdict; that does not take it back.
+        preparing_again = reached == "preparing" and stage != PLANNING
+        judged_already = reached == "analysing" and stage == "judged"
+        if not preparing_again and not judged_already:
             stage = reached
     status = estimates.last_status(root, task_id, attempt)
     if stage == RUNNING and status:
@@ -132,6 +141,7 @@ def _attempt(
         "history": [{"time": entry["time"], "action": entry["action"]} for entry in own],
         "inputs": _distinct_files(root, folder / "inputs"),
         "outputs": _files(folder / "outputs"),
+        "result": results.saved_result(root, task_id, number),
     }
 
 
