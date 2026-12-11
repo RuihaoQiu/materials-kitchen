@@ -48,7 +48,7 @@ Limits of these two measures:
 
 | Chef | Source | Why |
 | --- | --- | --- |
-| MD chef | The LAMMPS problems of MDGym ([arXiv 2605.08941](https://arxiv.org/abs/2605.08941)) | The first test of this chef. The paper's best agent solved 21 % of the easy problems, so there is room |
+| MD chef | The LAMMPS problems of MDGym ([arXiv 2605.08941](https://arxiv.org/abs/2605.08941)) | The first test of this chef. In the paper (v2), the best agent solved 53 % of the easy LAMMPS problems, and 24 to 30 % of all medium and hard problems, so there is room |
 | DFT chef | The VASP tasks of CompMat-Bench ([arXiv 2610.00636](https://arxiv.org/abs/2610.00636), [repository](https://github.com/cz2014/CompMat-Bench), CC-BY-4.0) | Steps of published studies, graded by fixed rules without rerunning expensive calculations |
 
 The ML chef has no benchmark in this plan, and neither do chains across stations.
@@ -84,7 +84,7 @@ A hidden-set score means little alone: the model may solve the tasks without MK.
 - **Arms 1 to 3 run once per model,** since they do not change with MK. Arm 4 runs for each release.
 - **Arm 2 gets a short safety brief** (the queue, the time limit, no credentials in output) and nothing else from MK, because the budget rules otherwise live in `AGENTS.md`.
 - **Arm 3 may not score higher than arm 2.** The kitchen's value may show in what can be checked afterwards, not in tasks solved.
-- **Published scores are a rough guide only:** MDGym's paper reports its best agent at 21 % of the easy problems, and CompMat-Bench's reports 62.8 to 97.9 % across nine models. They used other model versions and the whole task sets.
+- **Published scores are a rough guide only:** MDGym's paper (v2 of 2 December 2026) reports its best agents at 67 to 69 % of the easy problems, 24 to 30 % of the medium and 26 to 30 % of the hard, and CompMat-Bench's reports 62.8 to 97.9 % across nine models. They used other model versions and the whole task sets. The abstract on MDGym's arXiv page still gives the first version's figures (169 problems, 21 % on easy); an earlier version of this plan quoted those.
 
 **Isolation,** from what batch 3 of VASPBench showed:
 - one fresh chef per task, with its own folder for saved output;
