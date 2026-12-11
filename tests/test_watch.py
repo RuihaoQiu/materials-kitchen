@@ -75,3 +75,10 @@ def test_a_request_under_another_host_name_is_refused(address: str) -> None:
 def test_the_server_listens_on_this_computer_only(storage_root: Path) -> None:
     with watch.create_server(storage.ensure_layout(), port=0) as server:
         assert server.server_address[0] == "127.0.0.1"
+
+
+def test_a_busy_port_names_the_address_to_open_and_the_way_out(storage_root: Path) -> None:
+    root = storage.ensure_layout()
+    with watch.create_server(root, port=0) as first:
+        with pytest.raises(ValueError, match=rf"localhost:{first.server_port}/.*--port"):
+            watch.create_server(root, port=first.server_port)

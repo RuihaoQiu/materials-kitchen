@@ -1,5 +1,6 @@
 """The live page: a small read-only web server on this computer that shows the kitchen's tasks."""
 
+import errno
 import json
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,7 +40,15 @@ def create_server(root: Path, port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
     class Handler(PageHandler):
         storage_root = root
 
-    return ThreadingHTTPServer((LOCAL_ADDRESS, port), Handler)
+    try:
+        return ThreadingHTTPServer((LOCAL_ADDRESS, port), Handler)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        raise ValueError(
+            f"port {port} is in use, most likely by a live page that is already running: "
+            f"open http://localhost:{port}/, or start another with --port {port + 1}"
+        ) from exc
 
 
 class PageHandler(BaseHTTPRequestHandler):
