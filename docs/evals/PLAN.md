@@ -69,6 +69,11 @@ The ML chef has no benchmark in this plan, and neither do chains across stations
 - Tasks are chosen from the benchmark's own labels (difficulty, reference run time, task type), not by reading and judging them. The aim is about 1 core-hour or less per task.
 - Each task runs once per test. A task is repeated only when its verdict differs from the previous test.
 
+**Isolation,** from what batch 3 of VASPBench showed:
+- one fresh chef per task, with its own folder for saved output;
+- a cluster note without settings from earlier tasks;
+- no access to the benchmarks' papers or repositories during a run.
+
 ## Baselines
 
 A hidden-set score means little alone: the model may solve the tasks without MK. Each arm below adds one thing to the one before it.
@@ -84,17 +89,45 @@ A hidden-set score means little alone: the model may solve the tasks without MK.
 - **Arms 1 to 3 run once per model,** since they do not change with MK. Arm 4 runs for each release.
 - **Arm 2 gets a short safety brief** (the queue, the time limit, no credentials in output) and nothing else from MK, because the budget rules otherwise live in `AGENTS.md`.
 - **Arm 3 may not score higher than arm 2.** The kitchen's value may show in what can be checked afterwards, not in tasks solved.
-- **Published scores are a rough guide only:** MDGym's paper (v2 of 2 December 2026) reports its best agents at 67 to 69 % of the easy problems, 24 to 30 % of the medium and 26 to 30 % of the hard, and CompMat-Bench's reports 62.8 to 97.9 % across nine models. They used other model versions and the whole task sets. The abstract on MDGym's arXiv page still gives the first version's figures (169 problems, 21 % on easy); an earlier version of this plan quoted those.
 
-**Isolation,** from what batch 3 of VASPBench showed:
-- one fresh chef per task, with its own folder for saved output;
-- a cluster note without settings from earlier tasks;
-- no access to the benchmarks' papers or repositories during a run.
+## Published results
+
+Other groups' results go into the scoreboard as rows marked "published", in the two hidden-set columns only. A published number is comparable when three things hold:
+
+- **Same tasks.** The papers ran the whole sets; we run a subset. The separate session recomputes each published agent's score on exactly our tasks from the benchmark's released records. CompMat-Bench releases the run record of every agent attempt in its paper. MDGym's paper says it releases its agents' trajectories; whether they hold a verdict for each problem was not checked.
+- **Same grading.** Each benchmark's own grader and its own metric: pass rate for CompMat-Bench; full-success rate and partial-credit score for MDGym.
+- **Same conditions.** MDGym gives each problem a time budget of 300 seconds plus three times the run time of the reference simulation. CompMat-Bench has four conditions; ours is single tasks with full guidance. Our runs follow these.
+
+What stays out of the table:
+
+- **VASPBench.** AutoDFT counts a task as solved when its workflow finishes with converged outputs; ours is a review against written criteria. Its number is a footnote, not a row.
+- **Benchmarks on Quantum ESPRESSO** (DFT-Agent Bench, DFTBench), which MK does not run.
+
+Published rows used other models, so they show where the field stands and do not replace arm 2. MDGym's Claude Code rows are the closest free check on it.
+
+For reference, on the whole sets:
+- **MDGym** (v2 of 2 December 2026): the best agents solve 67 to 69 % of the easy problems, 24 to 30 % of the medium and 26 to 30 % of the hard; on LAMMPS alone the best easy rate is 53 %. The abstract on its arXiv page still gives the first version's figures (169 problems, 21 % on easy); an earlier version of this plan quoted those.
+- **MDGym on noise:** when 50 problems were run three times with one strong configuration, 10 of the 50 changed verdict between runs, and the success rate moved by 1.2 points (standard deviation).
+- **CompMat-Bench:** 62.8 to 97.9 % across nine models on its 94 single tasks with full guidance.
+
+## The scoreboard
+
+One row per version, filled as tests run. Only v0's VASPBench cells exist today.
+
+| Row | Source | VASPBench: solved, single attempt, cost per task | Hidden DFT | Hidden MD | Core-hours and agent cost |
+| --- | --- | --- | --- | --- | --- |
+| Published agents | Recomputed from their records on our tasks | No | Yes | Yes | Not published |
+| Plain agent (arm 2) | Run once per model | Yes | Yes | Yes | Yes |
+| MK v0 | The first release | 32 of 34, 12 of 34, USD 3.8 | To run | To run | 122.1 core-h and USD 130.5 on VASPBench |
+| MK v1 and later | Each release test | To run | To run | To run | To run |
+
+A release is better when a hidden score rises by more than the noise and VASPBench solved does not fall. It is more efficient when the single-attempt count rises or the cost per task falls with the hidden scores unchanged. If only the VASPBench numbers improve, the builder fitted the known tasks.
 
 ## Before the first hidden run
 
 - **Version stamp:** each task records the MK commit and the skills it ran with, so a result is tied to a release.
 - **MDGym's files:** where they are and under what licence. The paper says they are released; this was not checked.
+- **MDGym's time budget on a cluster with a queue:** whether waiting in the queue counts against it is not settled.
 - **A way to start the separate session.** The command-line login has not worked for the owner, so this may be a second desktop session.
 
 ## The owner's open decisions
