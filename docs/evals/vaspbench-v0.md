@@ -191,6 +191,16 @@ The owner approved more compute for the two partly solved tasks after their v0 r
   - Every usual convergence check had passed on the wrong energy. The Ni monolayer (#33) also used a separate list per direction. Its out-of-plane run without symmetry agrees within 5 µeV at 15×15, against an anisotropy of 770 µeV, so that result stands.
 - **Cost of the chefs:** about USD 11.5 for #23 and 6.7 for #34, not included in the table.
 
+## Baseline for later releases
+
+The [evaluation plan](PLAN.md) compares later releases with v0 on two measures besides the score.
+
+- **Finished in a single attempt: 12 of 34.** Counted from each task's ledger.
+  - One attempt (12): Cd_Si_relaxation, Cd_Si_volume_relaxation, CO_partial_DOS, CO_vibration, Fcc_Ni_(revisited), Fcc_Si_DOS, H2O_vibration, Ni_100_surface_DOS, Estimation_of_J_magnetic_coupling, NiO_LSDA+U, O_atom_spinpolarized, O_dimer.
+  - Two attempts: 13 tasks. Three: 6 tasks. More: 3 tasks (#28, and #23 and #34, whose counts include the extensions above).
+  - Some of these attempts were planned, not rework; the ledger does not yet tell them apart.
+- **Agent cost per task: USD 3.8 mean, 2.9 median,** from the cost column of the results table.
+
 ## Limits of this score
 
 - **v1 can be fitted to it.** The builder has now seen every task and every result. A higher v1 score on the same 34 tasks would show that known problems were fixed, not that the kitchen got better at new work. That needs tasks the builder has not seen.
