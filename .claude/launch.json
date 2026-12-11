@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "live-page",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "mk", "watch"],
+      "port": 8717
+    }
+  ]
+}

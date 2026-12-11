@@ -50,6 +50,8 @@ Then say **"set up the kitchen"**. The head chef takes you as far as you want:
 | 2. Fetch data | your API keys in `.env` | fetch structures and reference data, saved with provenance |
 | 3. Run jobs | an SSH connection to your cluster | have chefs submit jobs within an allowance you set |
 
+To follow the work step by step, run `uv run mk watch` and open the address it prints.
+
 You type every key and password yourself. Running jobs also needs licences for the engines you use, such as VASP. To set things up by hand, see [install and configure](docs/CONFIGURATION.md).
 
 ## What is connected

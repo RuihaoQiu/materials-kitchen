@@ -2,6 +2,7 @@
 
 import argparse
 import concurrent.futures
+import contextlib
 import hashlib
 import json
 import re
@@ -24,6 +25,7 @@ from materials_kitchen import (
     structures,
     tasks,
     tool_runs,
+    watch,
 )
 
 PACKAGE_NAME = "materials_kitchen"
@@ -109,6 +111,15 @@ def handle_cancel(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_fetch_pinned(args: argparse.Namespace) -> dict[str, Any]:
     return pinned.fetch_pinned_files()
+
+
+def handle_watch(args: argparse.Namespace) -> dict[str, Any]:
+    with watch.create_server(storage.ensure_layout(), port=args.port) as server:
+        address = f"http://localhost:{server.server_port}/"
+        print(f"live page: {address} (Ctrl-C stops it)", file=sys.stderr, flush=True)
+        with contextlib.suppress(KeyboardInterrupt):
+            server.serve_forever()
+    return {"address": address, "stopped": True}
 
 
 def handle_task_new(args: argparse.Namespace) -> dict[str, Any]:
@@ -400,6 +411,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("fetch-pinned", aliases=["stock"]).set_defaults(handler=handle_fetch_pinned)
     _add_models_parser(commands)
     _add_task_parsers(commands)
+    live = commands.add_parser(
+        "watch", help="serve a live page of the tasks on this computer; view only"
+    )
+    live.add_argument("--port", type=int, default=watch.DEFAULT_PORT)
+    live.set_defaults(handler=handle_watch)
     check = commands.add_parser("check")
     check.add_argument("--online", action="store_true")
     check.set_defaults(handler=handle_check)
