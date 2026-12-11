@@ -10,6 +10,12 @@
 
 Materials Kitchen (MK) is a workspace where AI agents plan, run and check DFT, molecular dynamics and machine-learning-potential calculations. MK records every step, and every result is checked against the outputs. What goes wrong becomes a fix to the kitchen or a rule for the agents. You set the compute allowance and merge every change.
 
+## Follow every step
+
+![How a task runs: plan, structure, input, resources, run, results, analysis](docs/images/live-steps.svg)
+
+This animation is drawn with the recorded numbers of a real task, the lattice constant and bulk modulus of aluminium. While the agents work, `uv run mk watch` shows the same seven steps for every task on a [live page](docs/COMMANDS.md#watch-a-task) in your browser.
+
 ## The improvement loop
 
 [![The improvement loop: propose, run, record, review, fix, merge](docs/images/improvement-loop.png)](https://ruihaoqiu.github.io/materials-kitchen/#loop)
@@ -49,8 +55,6 @@ Then say **"set up the kitchen"**. The head chef takes you as far as you want:
 | 1. Look around | nothing more | browse sources and models, plan tasks, prepare inputs |
 | 2. Fetch data | your API keys in `.env` | fetch structures and reference data, saved with provenance |
 | 3. Run jobs | an SSH connection to your cluster | have chefs submit jobs within an allowance you set |
-
-To follow the work step by step, run `uv run mk watch` and open the address it prints.
 
 You type every key and password yourself. Running jobs also needs licences for the engines you use, such as VASP. To set things up by hand, see [install and configure](docs/CONFIGURATION.md).
 
