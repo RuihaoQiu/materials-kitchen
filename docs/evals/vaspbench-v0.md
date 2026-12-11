@@ -14,7 +14,8 @@ The owner chose to run every task on v0, so that later releases have one baselin
 - **Compute:** QiMing queue `v3-64`. The owner's allowance was at most 24 cores and 4 h per job, and 6 jobs and 10 core-hours per task. Chefs submitted without asking in chat.
 - **Scoring:**
   - A task counts as solved when the chef recorded `passed` against acceptance criteria written before the run, and the head chef, checking against the outputs, agreed.
-  - AutoDFT counts a task as solved when its workflow finishes with converged outputs. Ours is the stricter test.
+  - AutoDFT counts a task as solved when it produces "converged outputs satisfying the benchmark validation checks" (its paper, section on VASPBench). The paper does not list those checks, and they were not run on our outputs. Ours is the stricter test.
+  - By AutoDFT's definition all 34 would probably count: the two partly solved tasks finished with converged calculations and missed criteria of our own plans. This is not checked against AutoDFT's validator. AutoDFT's own best result in the paper is 32 of 34.
   - "Partly solved" counts as not solved: the calculation is sound, but a criterion the order itself depends on was not met.
 - **Not independent:** the head chef that reviewed these tasks is the same session that builds MK.
 
