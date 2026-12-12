@@ -17,6 +17,38 @@ const STEP_OF_STAGE = {
   planning: 0, preparing: 2, waiting: 4, running: 4, cancelled: 4, ended: 5, analysing: 5,
   judged: 7, finished: 7,
 };
+// The task list in groups, in this order; each stage belongs to one. Closed groups start folded.
+const GROUPS = [
+  ["Jobs on the cluster", ["waiting", "running", "ended"]],
+  ["Reading the results", ["analysing"]],
+  ["Planning and preparing", ["planning", "preparing"]],
+  ["Judged and finished", ["judged", "finished"], "closed"],
+  ["Stopped", ["cancelled"], "closed"],
+];
+// What each recorded action means, in words; an action not named here shows as recorded.
+const ACTIONS = {
+  task: "Opened the task",
+  attempt: "Started the attempt",
+  source: "Saved data from a source",
+  prepare: "Prepared input from a structure",
+  record: "Recorded a file the chef wrote",
+  add: "Added a saved file",
+  "copy-inputs": "Copied the earlier attempt's input",
+  "use-output": "Put a collected output in place",
+  "use-remote": "Set an output to copy on the cluster",
+  correct: "Corrected the change or its reason",
+  estimate: "Saved the estimate",
+  preview: "Checked the job before sending",
+  submit: "Sent the job",
+  "remote-read": "Read a file on the cluster",
+  "tool-run": "Ran a helper tool",
+  "potcar-info": "Read the POTCAR headers",
+  cancel: "Cancelled the job",
+  collect: "Collected the outputs",
+  usage: "Recorded what the job used",
+  result: "Saved the key numbers",
+  outcome: "Recorded the verdict",
+};
 const ACTIONS_SHOWN = 12;
 
 const main = document.getElementById("main");
@@ -259,8 +291,7 @@ function steps(view, attempt) {
       view.notes["plan.md"] ? note(view, "plan.md", "Goal, criteria and steps") : soft("Not written yet."),
     ]],
     ["Structure and data", attempt.sources.length
-      ? attempt.sources.map((source) => line("From ", el("strong", {}, source.source), `: ${source.identifier}`,
-          source.attempt === attempt.number ? "" : ` (saved in attempt ${source.attempt})`))
+      ? attempt.sources.map((source) => sourceLine(source, attempt))
       : [soft("No saved source on record.")]],
     ["Input", [
       attempt.change && line(el("strong", {}, `Changed from attempt ${parent}: `), attempt.change),
@@ -273,6 +304,27 @@ function steps(view, attempt) {
     ["Results", results(view, attempt)],
     ["Analysis", analysis(view, attempt)],
   ];
+}
+
+// The source by name, then what was asked of it: its search terms, else the record's name.
+function sourceLine(source, attempt) {
+  const terms = Object.entries(source.terms ?? {}).map(([key, value]) => `${key} ${value}`).join(", ");
+  const earlier = source.attempt === attempt.number ? "" : `, in attempt ${source.attempt}`;
+  return line(el("strong", {}, source.name ?? source.source), `: ${terms || source.identifier}`,
+    el("span", { class: "soft" }, ` (saved ${when(source.time)}${earlier})`));
+}
+
+// The latest actions, newest first, with a run of the same action told once with its count.
+function history(entries) {
+  const runs = [];
+  for (const entry of entries.slice().reverse()) {
+    const last = runs[runs.length - 1];
+    if (last && last.action === entry.action) last.count += 1;
+    else runs.push({ ...entry, count: 1 });
+  }
+  return el("ul", { class: "small" }, runs.slice(0, ACTIONS_SHOWN).map((run) => el("li", {},
+    el("span", { class: "soft" }, `${when(run.time)} – `), ACTIONS[run.action] ?? run.action,
+    run.count > 1 ? ` (${run.count} times)` : "")));
 }
 
 function step(title, content, index, attempt) {
@@ -305,7 +357,8 @@ function showTask(view) {
   };
   const open = view.problems.filter((problem) => !problem.followed_up).length;
   const end = attempts[attempts.length - 1].expected_end;
-  const recent = attempt.history.slice(-ACTIONS_SHOWN).reverse();
+  const problemsText = !view.problems.length ? "None"
+    : open ? `${view.problems.length}, ${open} not followed up` : `${view.problems.length}, each followed up`;
   document.title = `${view.task} – Materials Kitchen`;
   main.replaceChildren(
     el("a", { href: "#", class: "small" }, "All tasks"),
@@ -316,25 +369,34 @@ function showTask(view) {
       end ? el("div", { class: "fact" }, el("span", {}, "Time left"), el("strong", { "data-end": end }, timeLeft(end)))
         : fact("Last action", when(view.updated_at)),
       fact("Core-hours used", String(view.core_hours_used)),
-      fact("Problems", view.problems.length ? `${view.problems.length}, ${open} open` : "None")),
+      fact("Problems", problemsText)),
     ...[problems(view)].filter(Boolean),
     el("div", { class: "attempts" }, attempts.map((one) =>
       el("button", { "aria-pressed": String(one === attempt), onclick: choose(one.number) }, `Attempt ${one.number}`))),
     ...steps(view, attempt).map(([title, content], index) => step(title, content, index, attempt)),
-    fold(`${view.task}/${attempt.number}/history`, "Latest actions", () =>
-      el("ul", { class: "small" }, recent.map((entry) => el("li", {}, `${when(entry.time)}: ${entry.action}`)))));
+    fold(`${view.task}/${attempt.number}/history`, "Latest actions", () => history(attempt.history)));
 }
+
+const taskCard = (row) => el("a", { class: "task", href: `#${encodeURIComponent(row.task)}` },
+  el("div", {}, el("h2", {}, row.task), el("span", { class: `stage ${row.stage}` }, STAGES[row.stage])),
+  el("p", { class: "soft small" }, row.goal),
+  el("p", { class: "soft small" }, `Last action ${when(row.updated_at)}`));
 
 function showList(rows) {
   document.title = "Materials Kitchen";
+  const groups = GROUPS.map(([name, stages, closed]) => ({
+    name, closed, members: rows.filter((row) => stages.includes(row.stage)),
+  })).filter(({ members }) => members.length);
+  const group = ({ name, closed, members }) => {
+    const title = `${name} (${members.length})`;
+    return el("section", { class: "group" }, closed
+      ? fold(`list/${name}`, el("span", { class: "group-title" }, title), () => el("div", {}, members.map(taskCard)))
+      : [el("h2", { class: "group-title" }, title), ...members.map(taskCard)]);
+  };
   main.replaceChildren(
     el("h1", {}, "Tasks"),
-    ...(rows.length ? rows : [null]).map((row) => row
-      ? el("a", { class: "task", href: `#${encodeURIComponent(row.task)}` },
-          el("div", {}, el("h2", {}, row.task), el("span", { class: `stage ${row.stage}` }, STAGES[row.stage])),
-          el("p", { class: "soft small" }, row.goal),
-          el("p", { class: "soft small" }, `Last action ${when(row.updated_at)}`))
-      : soft("No tasks yet. Ask the head chef for a calculation, and it appears here.")));
+    ...(rows.length ? groups.map(group)
+      : [soft("No tasks yet. Ask the head chef for a calculation, and it appears here.")]));
 }
 
 async function ask(path) {

@@ -8,9 +8,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from materials_kitchen import cooking, estimates, results, tasks
+from materials_kitchen import cooking, estimates, results, sources, tasks
 
 TEXT_LIMIT_BYTES = 64 * 1024
+# A search parameter starting with this sets how the API answers (fields, page size), not what.
+API_SETTING = "_"
 SCRIPTS = "scripts"
 FILE_KINDS = ("inputs", "outputs", SCRIPTS)
 # Licensed VASP data: shown nowhere, even on the owner's own computer.
@@ -130,7 +132,7 @@ def _attempt(
         "stage": _stage(root, task_id, number, entries),
         "outcome": outcomes[-1] if outcomes else None,
         "sources": [
-            _fact(entry) | {"attempt": number} for entry in own if entry["action"] == "source"
+            _source(entry) | {"attempt": number} for entry in own if entry["action"] == "source"
         ],
         "preview": _last(own, "preview"),
         "estimate": estimate,
@@ -167,6 +169,14 @@ def _add_inherited_sources(shown: list[dict[str, Any]]) -> None:
 
 def _fact(entry: dict[str, Any]) -> dict[str, Any]:
     return {"time": entry["time"]} | entry["arguments"] | (entry["result"] or {})
+
+
+def _source(entry: dict[str, Any]) -> dict[str, Any]:
+    """A saved source with the catalog's name for it and the search terms a reader cares about."""
+    catalog = sources.CATALOG.get(entry["arguments"]["source"], {})
+    params = entry["arguments"].get("params") or {}
+    terms = {key: value for key, value in params.items() if not key.startswith(API_SETTING)}
+    return _fact(entry) | {"name": catalog.get("name"), "terms": terms}
 
 
 def _last(entries: list[dict[str, Any]], action: str) -> dict[str, Any] | None:

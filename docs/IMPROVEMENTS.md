@@ -12,6 +12,7 @@ The to-do list and record of fixes for both halves of the system: the **kitchen*
 
 - [ ] The ledger does not say whether a new attempt fixes an earlier one or was planned (a convergence study), so "finished in a single attempt" overstates rework. (`docs/evals/PLAN.md`)
 - [ ] `mk remote-read` runs one command with no pipes, so the skills' `awk` commands (thermo averages and drift, last force block) can't run on record; the chef collects the file or uses a raw `ssh`. A recorded pipeline would need its own safety design (`awk` can run `system()`). (vb0-co: the last TOTAL-FORCE block was read with `grep -A4` and parsed locally.)
+- [ ] A task the owner drops has no way to say so: the live page keeps it under "Planning and preparing". (al-dft-train, al-mace-finetune and al-thermal-mace, dropped on 2026-12-12 as too costly for a demo.)
 - [ ] `mk submit` and `mk cancel` support LSF only. Add Slurm (`#SBATCH` lines, `sbatch`, `scancel`) when a Slurm cluster is connected.
 - [ ] CP2K and GPUMD outputs (including NEP training's `loss.out`) have no skill like `vasp-outcar`. Write one when a task first produces a real output, and test its commands against that output.
 - [ ] `source_report.py` is more complicated than its job needs.

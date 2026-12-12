@@ -102,6 +102,15 @@ def test_a_recook_names_the_source_its_inputs_came_from(root: Path) -> None:
     assert [(s["source"], s["identifier"], s["attempt"]) for s in sources] == [("mp", "mp-134", 1)]
 
 
+def test_a_saved_search_shows_the_source_name_and_its_search_terms(root: Path) -> None:
+    params = {"_fields": "material_id,structure", "_limit": "100", "chemsys": "Ti-Al"}
+    identifier = "_fields=material_id,structure&_limit=100&chemsys=Ti-Al"
+    arguments = {"source": "mp", "identifier": identifier, "params": params}
+    tasks.record(root, TASK, 1, "source", arguments=arguments)
+    source = task_view.view(root, TASK)["attempts"][0]["sources"][0]
+    assert (source["name"], source["terms"]) == ("Materials Project", {"chemsys": "Ti-Al"})
+
+
 def test_equal_input_files_are_shown_once_with_their_folders(root: Path) -> None:
     write_input(root, "vasp/a/INCAR", "ENCUT = 520\n")
     write_input(root, "vasp/b/INCAR", "ENCUT = 520\n")
