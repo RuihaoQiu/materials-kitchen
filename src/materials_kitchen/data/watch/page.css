@@ -28,6 +28,8 @@ a { color: var(--accent); }
 .fact { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
 .fact span { display: block; color: var(--soft); font-size: 13px; }
 .fact strong { font-size: 18px; font-weight: 600; }
+.group { margin: 22px 0 0; }
+.group-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--soft); margin: 0 0 4px; }
 .task { display: block; padding: 12px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .task:hover h2 { color: var(--accent); }
 .task div { display: flex; justify-content: space-between; gap: 12px; }
