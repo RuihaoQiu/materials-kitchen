@@ -7,68 +7,81 @@
 <meta name="description" content="AI agents that plan, run and check DFT, MD and machine-learning-potential calculations on a real cluster, with a loop that turns what went wrong into fixes.">
 <meta property="og:title" content="Materials Kitchen">
 <meta property="og:description" content="AI agents that run materials simulations on a real cluster, and a loop that improves them from their own mistakes.">
-<meta property="og:image" content="https://ruihaoqiu.github.io/materials-kitchen/images/improvement-loop.png">
+<meta property="og:image" content="https://ruihaoqiu.github.io/materials-kitchen/images/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:url" content="https://ruihaoqiu.github.io/materials-kitchen/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+    document.documentElement.classList.add("motion");
+  }
+</script>
 <style>
   :root {
-    --bg: #faf8f5; --panel: #ffffff; --ink: #1f2328; --muted: #5d6670; --line: #e3ddd4; --wash: #f3efe9;
-    --owner: #7a4fd1; --owner-soft: #efe8fb;
-    --chef: #c8571b; --chef-soft: #fbeadf;
-    --kitchen: #1f7a6d; --kitchen-soft: #e0f1ee;
-    --builder: #2c62a8; --builder-soft: #e2ebf7;
-    --warn: #8a6d1a; --warn-soft: #f7efd6;
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    /* Two main colours: green, and Claude's clay brown. The plain names are dark enough for
+       text; the -fill shades are for marks and bars. */
+    --bg: #ffffff; --panel: #ffffff; --ink: #1c1c1f; --muted: #62626d; --line: #e5e5ea; --wash: #f6f6f8;
+    --green: #0f766e; --green-fill: #0d9488; --green-soft: #e7f4f2; --on-green: #ffffff;
+    --brown: #a8512f; --brown-fill: #c96442; --brown-soft: #f9ede7;
+    --owner: #3f3f46; --owner-soft: var(--wash);
+    --chef: var(--brown); --chef-soft: var(--brown-soft);
+    --kitchen: var(--green); --kitchen-soft: var(--green-soft);
+    --builder: #55606e;
+    --warn: var(--brown); --warn-soft: var(--brown-soft);
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #15171a; --panel: #1d2024; --ink: #e8e6e3; --muted: #a2a9b1; --line: #33373d; --wash: #24282d;
-      --owner: #b294f2; --owner-soft: #2c2440;
-      --chef: #f08b52; --chef-soft: #3a261b;
-      --kitchen: #5cc3b2; --kitchen-soft: #18322e;
-      --builder: #86b3ec; --builder-soft: #1b2738;
-      --warn: #d9b552; --warn-soft: #352d16;
+      --bg: #121214; --panel: #1e1e22; --ink: #ececef; --muted: #a1a1aa; --line: #2e2e33; --wash: #18181b;
+      --green: #2dd4bf; --green-fill: #22b3a1; --green-soft: #10302c; --on-green: #121214;
+      --brown: #e08a6a; --brown-fill: #d97757; --brown-soft: #36221a;
+      --owner: #d4d4d8;
+      --builder: #9aa5b4;
     }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
-  a { color: var(--builder); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: 3px; }
   code { font: 0.88em var(--mono); background: var(--wash); padding: 1px 5px; border-radius: 4px; }
   .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
 
   nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
   nav .wrap { display: flex; align-items: center; gap: 22px; height: 56px; }
-  nav .brand { font: 600 18px var(--serif); color: var(--ink); text-decoration: none; margin-right: auto; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font: 600 17px var(--sans); color: var(--ink); text-decoration: none; margin-right: auto; }
+  nav .brand::before { content: ""; width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, var(--green-fill), var(--brown-fill)); }
   nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
   nav a:hover { color: var(--ink); }
-  nav a.gh { color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; background: var(--panel); }
+  nav a.gh { color: var(--on-green); border-radius: 8px; padding: 6px 14px; background: var(--green); font-weight: 600; }
+  nav a.gh:hover { color: var(--on-green); }
 
-  header.hero { padding: 84px 0 56px; }
-  .eyebrow { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--chef); font-weight: 600; margin: 0 0 18px; }
-  h1 { font: 500 clamp(36px, 5.6vw, 62px)/1.08 var(--serif); letter-spacing: -0.01em; margin: 0 0 24px; max-width: 880px; }
-  h1 em { font-style: italic; color: var(--chef); }
-  .lede { font-size: 20px; color: var(--muted); max-width: 720px; margin: 0 0 32px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-  .btn { display: inline-block; padding: 11px 20px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
-  .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 56px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden; }
+  header.hero { padding: 84px 0 64px; text-align: center; }
+  .eyebrow { display: inline-block; font-size: 13px; color: var(--ink); background: var(--wash); border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; font-weight: 600; margin: 0 0 22px; }
+  h1 { font: 500 clamp(36px, 5.6vw, 62px)/1.08 var(--sans); letter-spacing: -0.025em; margin: 0 auto 24px; max-width: 900px; }
+  h1 em { font-style: normal; color: var(--green); background: linear-gradient(90deg, var(--green-fill), var(--brown-fill)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .lede { font-size: 20px; color: var(--muted); max-width: 720px; margin: 0 auto 32px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px; border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+  .btn.primary { background: var(--green); color: var(--on-green); border-color: var(--green); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
   .stat { padding: 20px 22px; border-left: 1px solid var(--line); }
   .stat:first-child { border-left: 0; }
-  .stat b { display: block; font: 500 34px/1.1 var(--serif); }
-  .stat span { font-size: 14px; color: var(--muted); }
+  .stat b { display: block; font: 600 32px/1.1 var(--sans); letter-spacing: -0.02em; color: var(--green); }
+  .stat > span { font-size: 14px; color: var(--muted); }
   .asof { font-size: 13px; color: var(--muted); margin: 10px 2px 0; }
 
-  section { padding: 72px 0; border-top: 1px solid var(--line); }
-  h2 { font: 500 clamp(28px, 3.6vw, 40px)/1.15 var(--serif); margin: 0 0 14px; max-width: 760px; }
-  .kicker { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 12px; }
+  section { padding: 80px 0; }
+  section:nth-of-type(odd) { background: var(--wash); }
+  h2 { font: 500 clamp(28px, 3.6vw, 40px)/1.15 var(--sans); letter-spacing: -0.02em; margin: 0 0 14px; max-width: 760px; }
+  .kicker { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); font-weight: 600; margin: 0 0 12px; }
   .intro { color: var(--muted); max-width: 720px; margin: 0 0 36px; font-size: 18px; }
   h3 { font: 600 18px/1.3 var(--sans); margin: 0 0 6px; }
   .grid { display: grid; gap: 16px; }
   .g3 { grid-template-columns: repeat(3, 1fr); }
   .g4 { grid-template-columns: repeat(4, 1fr); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
   .card p { margin: 0; color: var(--muted); font-size: 16px; }
   .card .seen { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14px; }
 
@@ -77,14 +90,14 @@
   .role.owner { --c: var(--owner); } .role.chef { --c: var(--chef); } .role.kitchen { --c: var(--kitchen); } .role.builder { --c: var(--builder); }
 
   .loop { grid-template-columns: repeat(6, 1fr); gap: 10px; }
-  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; position: relative; }
-  .step .n { font: 500 13px var(--mono); color: var(--builder); }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 14px; position: relative; }
+  .step .n { font: 500 13px var(--mono); color: var(--green); }
   .step h3 { font-size: 17px; margin: 4px 0; }
   .step p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
-  .again { margin: 16px 0 0; text-align: center; color: var(--builder); font-size: 15px; }
+  .again { margin: 16px 0 0; text-align: center; color: var(--green); font-size: 15px; }
   ul.honest { margin: 28px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 28px; }
   ul.honest li { padding-left: 22px; position: relative; color: var(--muted); font-size: 16px; }
-  ul.honest li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 9px; height: 9px; border-radius: 50%; background: var(--kitchen); }
+  ul.honest li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 9px; height: 9px; border-radius: 50%; background: var(--green-fill); }
 
   .trace { display: grid; grid-template-columns: 150px 1fr; gap: 0 28px; }
   .trace dt { font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; padding: 20px 0; border-top: 1px solid var(--line); color: var(--c, var(--muted)); }
@@ -93,7 +106,7 @@
   .trace dd p:last-child, .trace dd ul:last-child { margin-bottom: 0; }
   .trace dd ul { margin: 0 0 8px; padding-left: 20px; color: var(--muted); font-size: 16px; }
   .trace .o { --c: var(--owner); } .trace .c { --c: var(--chef); } .trace .k { --c: var(--kitchen); } .trace .b { --c: var(--builder); }
-  blockquote { margin: 0; padding: 10px 16px; border-left: 3px solid var(--owner); background: var(--owner-soft); border-radius: 0 10px 10px 0; font: italic 18px var(--serif); }
+  blockquote { margin: 0; padding: 10px 16px; border-left: 3px solid var(--green-fill); background: var(--panel); border-radius: 0 10px 10px 0; font: 18px var(--sans); }
 
   table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   th, td { padding: 10px 14px; text-align: right; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
@@ -103,24 +116,24 @@
   .scroll { overflow-x: auto; }
 
   .score { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-  .score .card b { display: block; font: 500 40px/1.05 var(--serif); }
+  .score .card b { display: block; font: 600 38px/1.05 var(--sans); letter-spacing: -0.02em; }
   .score .card.big { background: var(--kitchen-soft); border-color: transparent; }
   .score .card.big b { font-size: 56px; color: var(--kitchen); }
-  .score .card span { font-size: 14px; color: var(--muted); }
+  .score .card > span { font-size: 14px; color: var(--muted); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
-  .limits { background: var(--warn-soft); border: 1px solid transparent; border-radius: 16px; padding: 22px 24px; }
+  .limits { background: var(--warn-soft); border: 1px solid transparent; border-radius: 12px; padding: 22px 24px; }
   .limits h3 { color: var(--warn); }
   .limits ul, .plain ul { margin: 8px 0 0; padding-left: 20px; font-size: 16px; }
   .limits li, .plain li { margin: 4px 0; }
-  .plain { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
+  .plain { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
 
-  .rule { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--chef); border-radius: 0 16px 16px 0; padding: 22px 26px; max-width: 860px; }
-  .rule h3 { font: 500 22px var(--serif); margin-bottom: 12px; }
+  .rule { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--brown-fill); border-radius: 0 12px 12px 0; padding: 22px 26px; max-width: 860px; }
+  .rule h3 { font: 600 21px var(--sans); margin-bottom: 12px; }
   .rule dl { display: grid; grid-template-columns: 118px 1fr; gap: 8px 16px; margin: 0; font-size: 16px; }
   .rule dt { font-weight: 700; color: var(--chef); }
   .rule dd { margin: 0; color: var(--muted); }
 
-  pre { background: var(--ink); color: var(--bg); padding: 18px 20px; border-radius: 14px; overflow-x: auto; margin: 0 0 20px; font: 15px/1.6 var(--mono); }
+  pre { background: var(--ink); color: var(--bg); padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 0 0 20px; font: 15px/1.6 var(--mono); }
   pre .dim { opacity: 0.55; }
   .levels td:nth-child(n) { text-align: left; }
   .levels th:nth-child(n) { text-align: left; }
@@ -128,6 +141,48 @@
   footer { border-top: 1px solid var(--line); padding: 36px 0 56px; color: var(--muted); font-size: 15px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   footer span { margin-right: auto; }
+
+  .demo { margin: 44px 0 0; }
+  .demo img { display: block; width: 100%; height: auto; }
+  .demo figcaption { font-size: 14px; color: var(--muted); margin: 10px 2px 0; }
+
+  .bars { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; align-items: center; max-width: 640px; margin-top: 18px; font-size: 15px; }
+  .bars .head { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .bars span { color: var(--muted); }
+  .bars .track { display: flex; align-items: center; gap: 10px; }
+  .bars i { display: block; height: 14px; width: calc(var(--v) / 77.8 * 80%); border-radius: 0 4px 4px 0; background: var(--c); transform-origin: left; }
+  .bars b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .tasks { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 32px; margin: 0 0 22px; }
+  .tasks .batch { display: grid; gap: 8px; }
+  .tasks .sq { display: grid; grid-template-columns: repeat(7, 18px); gap: 4px; }
+  .tasks i { display: block; width: 18px; height: 18px; border-radius: 4px; background: var(--green-fill); }
+  .tasks i.part { background: var(--brown-soft); box-shadow: inset 0 0 0 2px var(--brown-fill); }
+  .tasks .batch span, .tasks .key { font-size: 13px; color: var(--muted); }
+  .tasks .key { display: grid; gap: 6px; margin-left: auto; }
+  .tasks .key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+
+  pre .ln { display: block; }
+
+  /* Motion: each part plays once when it scrolls into view; only the top animation loops.
+     The script in <head> adds .motion unless the reader asked for less motion, so without it
+     (or without scripts) the page is complete and still. */
+  .motion [data-step] { transition: opacity 0.55s ease-out, transform 0.55s ease-out; transition-delay: calc(var(--i, 0) * var(--gap, 110ms)); }
+  .motion [data-play]:not(.in) [data-step], .motion [data-play][data-step]:not(.in) { opacity: 0; transform: translateY(14px); }
+  .motion .tasks[data-play]:not(.in) i[data-step] { transform: scale(0.3); }
+  .motion .bars i { transition: transform 0.9s ease-out 0.3s; }
+  .motion .bars i + b { transition: opacity 0.4s ease-out 1.1s; }
+  .motion .bars:not(.in) i { transform: scaleX(0); }
+  .motion .bars:not(.in) i + b { opacity: 0; }
+  .motion .cycle.in .step { animation: lit 1.4s ease-out calc(var(--i) * var(--gap)) backwards; }
+  .motion .cycle.in .spin { animation: turn 0.9s ease-in-out calc(6 * var(--gap) + 0.3s); }
+  .spin { display: inline-block; }
+  @keyframes lit {
+    0% { border-color: var(--line); box-shadow: none; }
+    30% { border-color: var(--green-fill); box-shadow: 0 0 0 3px var(--green-soft); }
+    100% { border-color: var(--line); box-shadow: none; }
+  }
+  @keyframes turn { to { transform: rotate(360deg); } }
 
   @media (max-width: 860px) {
     nav a:not(.brand):not(.gh) { display: none; }
@@ -170,11 +225,15 @@
       <a class="btn" href="#example">See one order, start to finish</a>
       <a class="btn" href="kitchen-concept.html">Interactive map</a>
     </div>
-    <div class="stats">
-      <div class="stat"><b>32 of 34</b><span>VASPBench tasks solved on release v0, <a href="#limits">with limits</a></span></div>
-      <div class="stat"><b>45</b><span>tasks run and recorded on a real cluster</span></div>
-      <div class="stat"><b>56</b><span>pull requests merged, each approved by the owner</span></div>
-      <div class="stat"><b>13</b><span>skills the agents read before they work</span></div>
+    <figure class="demo">
+      <img src="images/live-steps.svg" width="800" height="412" alt="How a task runs, step by step: plan, structure, input, resources, run, results and analysis, with the real numbers of an aluminium calculation">
+      <figcaption>Drawn from the record of a real task, the lattice constant and bulk modulus of aluminium. <code>mk watch</code> shows these steps live for every task.</figcaption>
+    </figure>
+    <div class="stats" data-play>
+      <div class="stat" data-step><b><span data-count>32</span> of 34</b><span>VASPBench tasks solved on release v0, <a href="#limits">with limits</a></span></div>
+      <div class="stat" data-step><b><span data-count>45</span></b><span>tasks run and recorded on a real cluster</span></div>
+      <div class="stat" data-step><b><span data-count>56</span></b><span>pull requests merged, each approved by the owner</span></div>
+      <div class="stat" data-step><b><span data-count>13</span></b><span>skills the agents read before they work</span></div>
     </div>
     <p class="asof">Counts as of 11 December 2026, eight days after the first commit.</p>
   </div>
@@ -185,18 +244,18 @@
     <p class="kicker">The problem</p>
     <h2>A finished calculation is not yet a result you can trust.</h2>
     <p class="intro">Agents can already write inputs and submit jobs. The hard part is what comes after: knowing whether the answer is right, and not making the same mistake next time.</p>
-    <div class="grid g3">
-      <div class="card">
+    <div class="grid g3" data-play>
+      <div class="card" data-step>
         <h3>Converged can still be wrong</h3>
         <p>A run can pass every convergence check and still give the wrong number.</p>
         <p class="seen">Seen here: one spin direction of NiO came out 155 µeV too low because it used its own k-point list, larger than the effect being measured.</p>
       </div>
-      <div class="card">
+      <div class="card" data-step>
         <h3>Lessons get lost</h3>
         <p>What one agent learns in one task is gone in the next, unless it is written where the next agent reads it.</p>
         <p class="seen">Seen here: two agents separately met the same trap in an oxygen atom, with errors of 0.26 to 0.37 eV.</p>
       </div>
-      <div class="card">
+      <div class="card" data-step>
         <h3>A report is only a claim</h3>
         <p>Without a record of what was fetched, run and read, nobody can check an agent's report afterwards.</p>
         <p class="seen">Here: 1,461 logged steps across 45 tasks, each with checksums of the files it touched.</p>
@@ -210,23 +269,23 @@
     <p class="kicker">Who does what</p>
     <h2>Four roles, with one rule: the tools never decide the science.</h2>
     <p class="intro">The project is called a kitchen because the split is the same as in one. The owner orders, the chefs cook, and the kitchen is the equipment.</p>
-    <div class="grid g4">
-      <div class="card role owner">
+    <div class="grid g4" data-play>
+      <div class="card role owner" data-step>
         <p class="who">You</p>
         <h3>Owner</h3>
         <p>Sets the goal and the compute allowance, and merges every change.</p>
       </div>
-      <div class="card role chef">
+      <div class="card role chef" data-step>
         <p class="who">AI agents</p>
         <h3>Chefs</h3>
         <p>A head chef splits the order and reviews results. DFT, MD and ML chefs make every scientific choice and write down why.</p>
       </div>
-      <div class="card role kitchen">
+      <div class="card role kitchen" data-step>
         <p class="who">The <code>mk</code> tool</p>
         <h3>Kitchen</h3>
         <p>Fetches data, prepares inputs, submits approved jobs and records every step. Decides nothing scientific.</p>
       </div>
-      <div class="card role builder">
+      <div class="card role builder" data-step>
         <p class="who">An AI on the project itself</p>
         <h3>Builder</h3>
         <p>Proposes test rounds, reads what went wrong, and fixes the kitchen or the chefs' instructions as pull requests.</p>
@@ -240,20 +299,22 @@
     <p class="kicker">The improvement loop</p>
     <h2>Every round of work ends in fixes, and the next round tests them.</h2>
     <p class="intro">Nothing is retrained. The agents improve because their instructions, skills and tools change, one reviewed pull request at a time.</p>
+    <div class="cycle" data-play style="--gap: 350ms">
     <div class="grid loop">
-      <div class="step"><span class="n">01</span><h3>Propose</h3><p>The builder writes test cases, each with its checks, before anything runs.</p></div>
-      <div class="step"><span class="n">02</span><h3>Run</h3><p>Chefs plan, prepare, submit within the allowance and taste the results.</p></div>
-      <div class="step"><span class="n">03</span><h3>Record</h3><p>The kitchen logs every fetch, input, job and read, with checksums.</p></div>
-      <div class="step"><span class="n">04</span><h3>Review</h3><p>The head chef checks each report against the outputs and names who must act.</p></div>
-      <div class="step"><span class="n">05</span><h3>Fix</h3><p>Tool problems become code with a failing test first. Agent problems become rules.</p></div>
-      <div class="step"><span class="n">06</span><h3>Merge</h3><p>You review and merge. Each fix says what a later round should see.</p></div>
+      <div class="step" data-step><span class="n">01</span><h3>Propose</h3><p>The builder writes test cases, each with its checks, before anything runs.</p></div>
+      <div class="step" data-step><span class="n">02</span><h3>Run</h3><p>Chefs plan, prepare, submit within the allowance and taste the results.</p></div>
+      <div class="step" data-step><span class="n">03</span><h3>Record</h3><p>The kitchen logs every fetch, input, job and read, with checksums.</p></div>
+      <div class="step" data-step><span class="n">04</span><h3>Review</h3><p>The head chef checks each report against the outputs and names who must act.</p></div>
+      <div class="step" data-step><span class="n">05</span><h3>Fix</h3><p>Tool problems become code with a failing test first. Agent problems become rules.</p></div>
+      <div class="step" data-step><span class="n">06</span><h3>Merge</h3><p>You review and merge. Each fix says what a later round should see.</p></div>
     </div>
-    <p class="again">↻ The next round's cases test what this round fixed.</p>
-    <ul class="honest">
-      <li>Checks are written before the run, so a round can't grade itself afterwards.</li>
-      <li>The kitchen makes no scientific choice, so a fix changes how work is run and recorded, never what the science says.</li>
-      <li>A report is a claim until someone other than its author has checked it against the outputs.</li>
-      <li>You hold the budget and the merge button.</li>
+    <p class="again" data-step style="--i: 6"><span class="spin">↻</span> The next round's cases test what this round fixed.</p>
+    </div>
+    <ul class="honest" data-play>
+      <li data-step>Checks are written before the run, so a round can't grade itself afterwards.</li>
+      <li data-step>The kitchen makes no scientific choice, so a fix changes how work is run and recorded, never what the science says.</li>
+      <li data-step>A report is a claim until someone other than its author has checked it against the outputs.</li>
+      <li data-step>You hold the budget and the merge button.</li>
     </ul>
   </div>
 </section>
@@ -264,13 +325,13 @@
     <h2>One order, start to finish.</h2>
     <p class="intro">A real task from the third test round, <code>al-eos-mace</code>. It shows a sound run with an unwelcome answer, and what the project changed because of it.</p>
     <dl class="trace">
-      <dt class="o">Order</dt>
-      <dd>
+      <dt class="o" data-play data-step>Order</dt>
+      <dd data-play data-step>
         <blockquote>"The same for Al with MACE-MP, compared with case 2."</blockquote>
         <p style="margin-top:10px">Case 2 was the DFT chef's equation of state of aluminium with PBE. The owner approved 4 core-hours for the round; this task's share was 1.0.</p>
       </dd>
-      <dt class="c">Plan</dt>
-      <dd>
+      <dt class="c" data-play data-step>Plan</dt>
+      <dd data-play data-step>
         <p>The ML chef wrote its acceptance criteria before preparing any input:</p>
         <ul>
           <li>the job finishes, and the model checkpoint's checksum is verified when it loads;</li>
@@ -278,12 +339,12 @@
           <li>the energy minimum sits inside the scan, and two equation-of-state forms agree within 0.5 GPa.</li>
         </ul>
       </dd>
-      <dt class="k">Cook</dt>
-      <dd>
+      <dt class="k" data-play data-step>Cook</dt>
+      <dd data-play data-step>
         <p>One job on the cluster, using 0.052 of the 1.0 core-hours. The ledger holds 12 entries: prepare, submit, a read on the cluster, collect, the scheduler's usage and the outcome, each with checksums.</p>
       </dd>
-      <dt class="c">Result</dt>
-      <dd>
+      <dt class="c" data-play data-step>Result</dt>
+      <dd data-play data-step>
         <div class="scroll">
         <table>
           <thead><tr><th>Quantity</th><th>MACE-MP-0b3</th><th>PBE</th><th>Difference</th></tr></thead>
@@ -293,18 +354,23 @@
           </tbody>
         </table>
         </div>
+        <div class="bars" data-play aria-hidden="true">
+          <span class="head">Bulk modulus, bars drawn from zero</span>
+          <span>PBE</span><span class="track"><i style="--v: 77.8; --c: var(--green-fill)"></i><b>77.8 GPa</b></span>
+          <span>MACE-MP-0b3</span><span class="track"><i style="--v: 58.4; --c: var(--brown-fill)"></i><b>58.4 GPa</b></span>
+        </div>
         <p style="margin-top:10px">The chef's report: the lattice constant is usable with a known bias, and the model is a quarter too soft.</p>
       </dd>
-      <dt class="c">Review</dt>
-      <dd>
+      <dt class="c" data-play data-step>Review</dt>
+      <dd data-play data-step>
         <p>The head chef refitted the collected energies itself and got the same numbers. It raised two findings, neither about the result:</p>
         <ul>
           <li>the PBE reference file was read from another task without being logged;</li>
           <li>the run was recorded as "passed", which reads oddly for a model that misses by a quarter.</li>
         </ul>
       </dd>
-      <dt class="b">Fix</dt>
-      <dd>
+      <dt class="b" data-play data-step>Fix</dt>
+      <dd data-play data-step>
         <p>Three changes, merged by the owner:</p>
         <ul>
           <li><strong>Kitchen:</strong> a file read from another task can now be logged with its checksum (<a href="https://github.com/RuihaoQiu/materials-kitchen/pull/47">#47</a>).</li>
@@ -321,11 +387,17 @@
     <p class="kicker">Results</p>
     <h2>All 34 VASPBench tasks, run on release v0.</h2>
     <p class="intro">VASPBench is the benchmark of the AutoDFT paper (<a href="https://arxiv.org/abs/2605.26179">arXiv 2605.26179</a>): 34 VASP tasks, from relaxations to spin-orbit coupling and core-level spectra. Each went to a DFT chef with only the task text and a structure file.</p>
-    <div class="score">
-      <div class="card big"><b>32 of 34</b><span>solved; the other 2 partly solved</span></div>
-      <div class="card"><b>69</b><span>jobs on the cluster</span></div>
-      <div class="card"><b>122</b><span>core-hours used</span></div>
-      <div class="card"><b>$3.8</b><span>agent cost per task, at list prices</span></div>
+    <div class="score" data-play>
+      <div class="card big" data-step><b><span data-count>32</span> of 34</b><span>solved; the other 2 partly solved</span></div>
+      <div class="card" data-step><b><span data-count>69</span></b><span>jobs on the cluster</span></div>
+      <div class="card" data-step><b><span data-count>122</span></b><span>core-hours used</span></div>
+      <div class="card" data-step><b>$<span data-count>3.8</span></b><span>agent cost per task, at list prices</span></div>
+    </div>
+    <div class="tasks" data-play style="--gap: 35ms" aria-hidden="true">
+      <div class="batch"><div class="sq"><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i></div><span>Batch 1 · 6 of 6</span></div>
+      <div class="batch"><div class="sq"><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i></div><span>Batch 2 · 14 of 14</span></div>
+      <div class="batch"><div class="sq"><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i data-step></i><i class="part" data-step></i><i class="part" data-step></i></div><span>Batch 3 · 12 of 14</span></div>
+      <div class="key"><span><i></i>solved</span><span><i class="part"></i>partly solved</span></div>
     </div>
     <div class="scroll">
     <table>
@@ -369,13 +441,13 @@
     <p class="intro">Scientific lessons are kept in the skills the agents read, in one fixed shape. Each rule says how to check it, which task taught it, and whether it came from a benchmark, so the playbook can be audited and pruned.</p>
     <div class="rule">
       <h3>Compare spin directions on one k-point list</h3>
-      <dl>
-        <dt>Applies when</dt><dd>energies with spin-orbit coupling are compared between spin directions, at the µeV to meV scale.</dd>
-        <dt>Do</dt><dd>turn symmetry off, or give every direction the same k-point list.</dd>
-        <dt>Why</dt><dd>each direction keeps different symmetry operations, so the same mesh is reduced to a different list for each.</dd>
-        <dt>Check</dt><dd>the number of k-points is the same in every run of the comparison.</dd>
-        <dt>Evidence</dt><dd>task <code>vb0-nio-soc</code>: one direction was 155 to 170 µeV too low while every convergence check passed.</dd>
-        <dt>Origin</dt><dd>benchmark (VASPBench v0)</dd>
+      <dl data-play style="--gap: 90ms">
+        <dt data-step>Applies when</dt><dd data-step>energies with spin-orbit coupling are compared between spin directions, at the µeV to meV scale.</dd>
+        <dt data-step>Do</dt><dd data-step>turn symmetry off, or give every direction the same k-point list.</dd>
+        <dt data-step>Why</dt><dd data-step>each direction keeps different symmetry operations, so the same mesh is reduced to a different list for each.</dd>
+        <dt data-step>Check</dt><dd data-step>the number of k-points is the same in every run of the comparison.</dd>
+        <dt data-step>Evidence</dt><dd data-step>task <code>vb0-nio-soc</code>: one direction was 155 to 170 µeV too low while every convergence check passed.</dd>
+        <dt data-step>Origin</dt><dd data-step>benchmark (VASPBench v0)</dd>
       </dl>
     </div>
   </div>
@@ -386,10 +458,7 @@
     <p class="kicker">Get started</p>
     <h2>Clone it, open it in Claude Code, and say "set up the kitchen".</h2>
     <p class="intro">You need <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, or another agent that reads <code>AGENTS.md</code>. The head chef takes you as far as you want to go.</p>
-<pre>git clone https://github.com/RuihaoQiu/materials-kitchen.git
-cd materials-kitchen
-uv sync --locked --all-extras
-claude   <span class="dim"># or open the folder in the Claude desktop app</span></pre>
+<pre data-play style="--gap: 300ms"><span class="ln" data-step>git clone https://github.com/RuihaoQiu/materials-kitchen.git</span><span class="ln" data-step>cd materials-kitchen</span><span class="ln" data-step>uv sync --locked --all-extras</span><span class="ln" data-step>claude   <span class="dim"># or open the folder in the Claude desktop app</span></span></pre>
     <div class="scroll">
     <table class="levels">
       <thead><tr><th>Level</th><th>You add</th><th>You can</th></tr></thead>
@@ -431,5 +500,38 @@ claude   <span class="dim"># or open the folder in the Claude desktop app</span>
   </div>
 </footer>
 
+<script>
+  // Plays each [data-play] part once, when it scrolls into view; the CSS gives each [data-step]
+  // its turn. Without the .motion class (less motion asked for, or no observer) nothing moves.
+  (() => {
+    if (!document.documentElement.classList.contains("motion")) return;
+    const COUNT_MS = 900;
+    const countUp = (el) => {
+      const end = el.textContent;
+      const places = (end.split(".")[1] || "").length;
+      const start = performance.now();
+      const tick = (now) => {
+        const p = Math.min((now - start) / COUNT_MS, 1);
+        el.textContent = p < 1 ? (Number(end) * (1 - (1 - p) ** 3)).toFixed(places) : end;
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    const watcher = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("in");
+        entry.target.querySelectorAll("[data-count]").forEach(countUp);
+        watcher.unobserve(entry.target);
+      }
+    }, { rootMargin: "0px 0px -12% 0px" });
+    document.querySelectorAll("[data-play]").forEach((part) => {
+      part.querySelectorAll("[data-step]").forEach((step, i) => {
+        if (!step.style.getPropertyValue("--i")) step.style.setProperty("--i", i);
+      });
+      watcher.observe(part);
+    });
+  })();
+</script>
 </body>
 </html>
