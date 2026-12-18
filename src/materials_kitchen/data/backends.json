@@ -1,0 +1,9 @@
+{
+  "vasp": {"command": "vasp_std", "setting": "VASP_EXECUTABLE", "inputs": ["POSCAR", "INCAR", "KPOINTS", "POTCAR"], "outputs": ["OUTCAR", "vasprun.xml"], "requirements": "Licensed executable and authorized POTCARs in POSCAR species order."},
+  "cp2k": {"command": "cp2k", "setting": "CP2K_EXECUTABLE", "inputs": ["CP2K input", "basis sets", "pseudopotentials"], "outputs": ["CP2K text output"], "requirements": "Select compatible basis/potential entries and set CP2K_DATA_DIR."},
+  "lammps": {"command": "lmp", "setting": "LAMMPS_EXECUTABLE", "inputs": ["LAMMPS data", "input script", "potential files"], "outputs": ["log.lammps", "dump"], "requirements": "Pair style must be available in this build and compatible with the potential and unit system."},
+  "gpumd": {"command": "gpumd", "setting": "GPUMD_EXECUTABLE", "inputs": ["model.xyz", "run.in", "NEP potential"], "outputs": ["thermo.out"], "requirements": "Compatible GPU/CUDA runtime and NEP model; check element order and model range."},
+  "sklearn": {"module": "sklearn", "inputs": ["tabular features"], "outputs": ["model metadata"], "requirements": "CPU dependency installed. Never deserialize untrusted pickle or joblib artifacts."},
+  "pytorch": {"module": "torch", "inputs": ["architecture/configuration", "checkpoint metadata"], "outputs": ["model metadata"], "requirements": "Separate compatible Python/CUDA environment and model architecture required; checkpoint loading is not part of readiness."},
+  "nep": {"engine": "gpumd", "inputs": ["NEP text model metadata"], "outputs": ["GPUMD model configuration"], "requirements": "GPUMD-compatible version, species and domain; no inference performed."}
+}

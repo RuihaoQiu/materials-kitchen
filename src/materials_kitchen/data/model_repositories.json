@@ -1,0 +1,32 @@
+{
+  "mace": {
+    "name": "MACE foundation models",
+    "repository": "ACEsuit/mace-foundations",
+    "discovery": "releases",
+    "documentation": "https://mace-docs.readthedocs.io/en/latest/guide/foundation_models.html",
+    "notes": "Checkpoint licenses, tasks and supported domains vary. The old mace-mp repository redirects here."
+  },
+  "chgnet": {
+    "name": "CHGNet pretrained checkpoints",
+    "repository": "CederGroupHub/chgnet",
+    "discovery": "tree",
+    "base_path": "chgnet/pretrained",
+    "documentation": "https://chgnet.lbl.gov/",
+    "notes": "Browse version directories. Repository license metadata does not establish a checkpoint license."
+  },
+  "sevennet": {
+    "name": "SevenNet pretrained checkpoints",
+    "repository": "MDIL-SNU/SevenNet",
+    "discovery": "releases",
+    "documentation": "https://github.com/MDIL-SNU/SevenNet/blob/main/docs/source/user_guide/pretrained.md",
+    "notes": "Review checkpoint task/modality, supported species and runtime requirements before selecting."
+  },
+  "nep": {
+    "name": "Published NEP models in GPUMD",
+    "repository": "brucefan1983/GPUMD",
+    "discovery": "tree",
+    "base_path": "potentials/nep",
+    "documentation": "https://gpumd.org/potentials/nep.html",
+    "notes": "Material-specific artifacts and references. A listed NEP version is not a guarantee of runtime compatibility."
+  }
+}
